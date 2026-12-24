@@ -10,6 +10,12 @@
 
 npm install -D vitest jsdom   @testing-library/react   @testing-library/jest-dom   @testing-library/user-event
 
+# Configuración del GIT inicial
+```
+git config --global credential.helper manager
+git config --global push.autoSetupRemote true
+git config --global push.default current
+``` 
 =================================================================================================
 
 # React + TypeScript + Vite
