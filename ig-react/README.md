@@ -13,6 +13,7 @@ npm install -D vitest jsdom   @testing-library/react   @testing-library/jest-dom
 # Configuración del GIT inicial
 ```
 git config --global credential.helper manager
+git config --global credential.https://github.com.username <usuario>
 git config --global push.autoSetupRemote true
 git config --global push.default current
 ``` 
