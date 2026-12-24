@@ -5,6 +5,13 @@
 
  Opciones: React + TypeScript + ESLint + NO DevTools
 
+
+# Instalar las herramientas de testing
+
+npm install -D vitest jsdom   @testing-library/react   @testing-library/jest-dom   @testing-library/user-event
+
+=================================================================================================
+
 # React + TypeScript + Vite
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
