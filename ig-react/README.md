@@ -1,3 +1,17 @@
+# Ejecutar la aplicación desde Visual Studio Code
+
+### Terminal 1: 
+
+PS C:\repo\mirepo> $env:NODE_EXTRA_CA_CERTS="C:\Users\nom_user\certs\certifcado-ca.pem"
+
+PS C:\repo\mirepo> npm run server
+
+### Terminal 2: 
+
+PS C:\repo\mirepo> npm run dev
+
+
+
 # Crear el proyecto
 ```
  npm create vite@latest ig-react -- --template react-ts

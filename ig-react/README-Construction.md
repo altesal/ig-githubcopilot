@@ -41,7 +41,7 @@ El repositorio ya incluye Vitest, jsdom y Testing Library, así que estas prueba
 ## Archivos
 Modificar App.tsx: consulta al endpoint y estados de la interfaz.
 Modificar App.css y index.css: estilos del feed y adaptación a pantallas pequeñas.
-Crear src/App.test.tsx: pruebas de los estados y el renderizado.
+Crear test/App.test.tsx: pruebas de los estados y el renderizado.
 No modificaría vite.config.ts ni setup.ts: ya están configurados para pruebas de componentes.
 La implementación completa también requiere un endpoint de servidor; como este repositorio no tiene backend, no elegiría una tecnología para él sin confirmar primero el entorno de despliegue y el acceso disponible a la API de Meta. No he escrito ni modificado código.
 
@@ -73,6 +73,6 @@ No añadí la presentación de posts, el estado vacío ni la interfaz de error/r
 
 Ver que falla: ejecutar desde el directorio del proyecto:
 ```
-npm run test:run -- src/App.test.tsx
+npm run test:run -- test/App.test.tsx
 
 ```

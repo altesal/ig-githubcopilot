@@ -1,5 +1,5 @@
 ---
-applyTo: "src/**/*.{test,spec}.{ts,tsx}"
+applyTo: "test/**/*.{test,spec}.{ts,tsx}"
 ---
 
 # Testing Rules

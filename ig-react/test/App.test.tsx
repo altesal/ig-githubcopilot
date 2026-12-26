@@ -1,10 +1,54 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import App from './App'
+import App from '../src/App'
 
 afterEach(() => {
   cleanup()
+  vi.restoreAllMocks()
   vi.unstubAllGlobals()
+})
+
+function stubPostsResponse(posts: { id: string; caption: string; timestamp: string }[]) {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(Response.json(posts))))
+}
+
+it('shows the date and the first 256 characters of each post', async () => {
+  const longCaption = 'a'.repeat(256) + 'b'.repeat(50)
+  stubPostsResponse([
+    { id: '1', caption: 'Primer post', timestamp: '2024-03-05T12:00:00+0000' },
+    { id: '2', caption: longCaption, timestamp: '2024-03-04T12:00:00+0000' },
+  ])
+
+  render(<App />)
+
+  expect(await screen.findByText('Primer post')).toBeInTheDocument()
+  expect(screen.getByText('5/3/2024')).toBeInTheDocument()
+  expect(screen.getByText('4/3/2024')).toBeInTheDocument()
+  expect(screen.getByText('a'.repeat(256) + '…')).toBeInTheDocument()
+  expect(screen.queryByText(/b/)).not.toBeInTheDocument()
+  expect(screen.queryByText('Cargando publicaciones...')).not.toBeInTheDocument()
+})
+
+it('shows the reason of the failure when the posts cannot be loaded', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => Promise.resolve(Response.json({ message: 'Invalid OAuth access token' }, { status: 502 }))),
+  )
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  render(<App />)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Invalid OAuth access token')
+  expect(screen.queryByText('Cargando publicaciones...')).not.toBeInTheDocument()
+})
+
+it('shows the HTTP status when the failure has no reason', async () => {
+  vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(null, { status: 500 }))))
+  vi.spyOn(console, 'error').mockImplementation(() => {})
+
+  render(<App />)
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('HTTP 500')
 })
 
 it('shows a loading message while posts are being fetched', () => {
