@@ -17,7 +17,65 @@ git config --global credential.https://github.com.username <usuario>
 git config --global push.autoSetupRemote true
 git config --global push.default current
 ``` 
-=================================================================================================
+=============================================================
+# Ejecución
+## Paso 1. Analizar
+
+En GitHub Copilot Chat:
+
+Quiero consultar los posts de la cuenta pública tldr_newsletter en Instagram y mostrarlos en una aplicación web React.
+
+Antes de escribir código:
+
+Analiza el requisito.
+Propón la implementación más sencilla posible.
+Identifica los comportamientos que debemos probar.
+Indica qué archivos necesitas crear.
+Justifica cualquier abstracción o dependencia.
+
+Respeta las instrucciones del repositorio.
+
+No escribas código todavía.
+
+## Paso 2. Aplicar TDD
+
+Después:
+
+Implementa el primer comportamiento mediante TDD.
+
+Primero escribe una prueba que falle.
+
+No implementes todavía los siguientes comportamientos.
+
+Mantén el código lo más sencillo posible.
+
+## Paso 3. Refactorizar
+
+Cuando pase la prueba:
+
+Revisa el código implementado.
+
+Busca:
+
+Complejidad innecesaria.
+
+Duplicación de conocimiento.
+
+Abstracciones prematuras.
+
+Nombres que no expresen intención.
+
+Elementos que puedan eliminarse.
+
+Propón únicamente mejoras que aumenten la claridad.
+
+No cambies el comportamiento.
+
+Este proceso reduce el riesgo de que Copilot genere estructuras excesivamente complejas.
+
+
+
+# ==== DOCU AUTOMATICA DEL PROYECTO ======
 
 # React + TypeScript + Vite
 
