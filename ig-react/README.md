@@ -10,6 +10,11 @@ PS C:\repo\mirepo> npm run server
 
 PS C:\repo\mirepo> npm run dev
 
+### Configuración de paginación
+
+Define `VITE_POSTS_PER_PAGE` en `.env` para el servidor local y en las variables de entorno del proyecto Vercel para el despliegue. El valor predeterminado es `12`; se aceptan enteros entre 1 y 100.
+
+La API pagina usando los cursores de Meta y devuelve el número de páginas a partir de `media_count`. Cada página se cachea durante 10 minutos; en Vercel, la respuesta HTTP se cachea también en el CDN.
 
 
 # Crear el proyecto
