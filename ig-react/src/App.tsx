@@ -1,121 +1,59 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useEffect, useState } from 'react'
 import './App.css'
 
+interface Post {
+  id: string
+  caption: string
+  timestamp: string
+}
+
+const MAX_CAPTION_LENGTH = 256
+
+function formatCaption(caption: string) {
+  if (caption.length <= MAX_CAPTION_LENGTH) return caption
+  return caption.slice(0, MAX_CAPTION_LENGTH) + '…'
+}
+
+async function readFailure(response: Response) {
+  const body = (await response.json().catch(() => null)) as { message?: string } | null
+  return body?.message ?? `HTTP ${response.status}`
+}
+
 function App() {
-  const [count, setCount] = useState(0)
+  const [isLoading, setIsLoading] = useState(true)
+  const [posts, setPosts] = useState<Post[]>([])
+  const [failure, setFailure] = useState<string | null>(null)
+
+  useEffect(() => {
+    fetch('/api/instagram/posts')
+      .then(async (response) => {
+        if (!response.ok) throw new Error(await readFailure(response))
+        return response.json() as Promise<Post[]>
+      })
+      .then(setPosts)
+      .catch((error: unknown) => {
+        console.error('Failed to fetch Instagram posts:', error)
+        setFailure(error instanceof Error ? error.message : 'Error desconocido')
+      })
+      .finally(() => setIsLoading(false))
+  }, [])
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <main>
+      <h1>Posts de Instagram</h1>
+      {isLoading && <p role="status">Cargando publicaciones...</p>}
+      {failure && <p role="alert">No se pudieron cargar las publicaciones: {failure}</p>}
+      <ul>
+        {posts.map((post) => (
+          <li key={post.id}>
+            <time dateTime={post.timestamp}>
+              {new Date(post.timestamp).toLocaleDateString('es-ES')}
+            </time>
+            <p>{formatCaption(post.caption)}</p>
+          </li>
+        ))}
+      </ul>
+    </main>
   )
 }
 
