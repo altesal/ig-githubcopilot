@@ -1,12 +1,12 @@
 import { createServer } from 'node:http'
-import { getInstagramPosts, getPostsPerPage } from './instagramPosts.ts'
+import { getStoredInstagramPosts } from './database.ts'
+import { getPostsPerPage } from './instagramPosts.ts'
 
 
-const { IG_USER_ID, IG_ACCESS_TOKEN, IG_ACCOUNT, PORT = '3001' } = process.env
-const CACHE_CONTROL = 'public, s-maxage=600, stale-while-revalidate=600'
+const { PORT = '3001' } = process.env
 
-if (!IG_USER_ID || !IG_ACCESS_TOKEN || !IG_ACCOUNT) {
-  console.error('Define IG_USER_ID, IG_ACCESS_TOKEN and IG_ACCOUNT in .env (see .env.example)')
+if (!process.env.DATABASE_URL) {
+  console.error('Define DATABASE_URL in .env (see .env.example)')
   process.exit(1)
 }
 
@@ -17,8 +17,6 @@ try {
   console.error(error)
   process.exit(1)
 }
-
-const credentials = { userId: IG_USER_ID, accessToken: IG_ACCESS_TOKEN, account: IG_ACCOUNT }
 
 createServer((request, response) => {
   const url = new URL(request.url ?? '/', `http://${request.headers.host ?? 'localhost'}`)
@@ -34,25 +32,17 @@ createServer((request, response) => {
       .end(JSON.stringify({ message: 'El parámetro page debe ser un entero positivo' }))
     return
   }
-  const after = url.searchParams.get('after') ?? undefined
-  if (after !== undefined && (!after || after.length > 4096)) {
-    response
-      .writeHead(400, { 'Content-Type': 'application/json' })
-      .end(JSON.stringify({ message: 'El cursor de Instagram no es válido' }))
-    return
-  }
-
-  getInstagramPosts(credentials, page, postsPerPage, after)
-    .then((posts) => {
+  getStoredInstagramPosts(page, postsPerPage)
+    .then((postsPage) => {
       response
-        .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': CACHE_CONTROL })
-        .end(JSON.stringify(posts))
+        .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })
+        .end(JSON.stringify(postsPage))
     })
     .catch((error: unknown) => {
-      console.error('Failed to fetch Instagram posts:', error)
+      console.error('Failed to read Instagram posts from PostgreSQL:', error)
       const message = error instanceof Error ? error.message : 'Unknown error'
       response
-        .writeHead(502, { 'Content-Type': 'application/json' })
+        .writeHead(500, { 'Content-Type': 'application/json' })
         .end(JSON.stringify({ message }))
     })
 }).listen(Number(PORT), () => console.log(`API listening on http://localhost:${PORT}`))

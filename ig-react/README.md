@@ -12,9 +12,30 @@ PS C:\repo\mirepo> npm run dev
 
 ### Configuración de paginación
 
-Define `VITE_POSTS_PER_PAGE` en `.env` para el servidor local y en las variables de entorno del proyecto Vercel para el despliegue. El valor predeterminado es `12`; se aceptan enteros entre 1 y 100.
+Define `VITE_POSTS_PER_PAGE` en `.env` para el servidor local y en las variables de entorno del proyecto Vercel para el despliegue. El valor predeterminado es `12`; se aceptan enteros entre 1 y 100. Esta variable solo controla la paginación de lectura de la aplicación.
 
-La API pagina usando los cursores de Meta y devuelve el número de páginas a partir de `media_count`. Cada página se cachea durante 10 minutos; en Vercel, la respuesta HTTP se cachea también en el CDN.
+La API pagina los posts guardados en PostgreSQL.
+
+## PostgreSQL en Neon y sincronización
+
+El proyecto Neon tiene las ramas `production` y `preview`. La aplicación usa la base de datos `MCMIG` de la rama indicada por su `DATABASE_URL`; la tabla `instagram_posts` se crea y migra automáticamente al leer o sincronizar por primera vez. Guarda el ID de Instagram, fecha del post, `eventdate` (primera fecha válida `YYYYMMDD` del caption, o `NULL`), texto, likes (puede ser `NULL`), URLs de fotografías y hashtags en arreglos JSONB.
+
+El endpoint de lectura obtiene los posts desde PostgreSQL. Para actualizar la tabla localmente:
+
+```powershell
+npm run sync:instagram
+```
+
+La sincronización solicita a Meta lotes del tamaño de `VITE_POSTS_PER_SYNC` (por defecto 12; se aceptan enteros entre 1 y 100), sigue los cursores secuencialmente y espera un segundo entre páginas. El tamaño del lote no limita el total: se siguen consultando páginas hasta recuperar el total anunciado por `media_count`. Si Meta indica que quedan posts pero no devuelve cursor, la sincronización falla y conserva los datos existentes. Solo reemplaza la tabla después de completar la descarga; la eliminación y la inserción se confirman en una transacción. `VITE_POSTS_PER_SYNC` controla el tamaño de cada petición a Meta; `VITE_POSTS_PER_PAGE` controla cuántos posts muestra cada página al leer PostgreSQL.
+
+En Vercel configura `DATABASE_URL` con la URL pooled de Neon para la base `MCMIG`, además de `IG_USER_ID`, `IG_ACCESS_TOKEN`, `IG_ACCOUNT`, `VITE_POSTS_PER_PAGE`, `VITE_POSTS_PER_SYNC` y un `SYNC_SECRET` largo y aleatorio. La función de sincronización permite hasta 300 segundos para recorrer lotes secuencialmente. Ejecuta la sincronización con:
+
+```http
+POST /api/instagram/sync
+Authorization: Bearer <SYNC_SECRET>
+```
+
+No publiques ni compartas `DATABASE_URL`, `IG_ACCESS_TOKEN` o `SYNC_SECRET`. Si la cuenta crece hasta que el recorrido exceda los 300 segundos, habrá que dividirlo en ejecuciones reanudables.
 
 
 # Crear el proyecto

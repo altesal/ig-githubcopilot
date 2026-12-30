@@ -16,7 +16,14 @@ function stubPostsResponse(
   vi.stubGlobal(
     'fetch',
     vi.fn(() =>
-      Promise.resolve(Response.json({ posts, page: 1, totalPages, hasNextPage: totalPages > 1 })),
+      Promise.resolve(
+        Response.json({
+          posts: posts.map((post) => ({ ...post, likeCount: null, photoUrls: [], hashtags: [] })),
+          page: 1,
+          totalPages,
+          hasNextPage: totalPages > 1,
+        }),
+      ),
     ),
   )
 }
@@ -41,17 +48,19 @@ it('shows the date and the first 256 characters of each post', async () => {
 it('shows page links and loads the selected page', async () => {
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const requestedPage = new URL(String(input), window.location.origin).searchParams.get('page')
-    const post =
-      requestedPage === '2'
+    const post = {
+      ...(requestedPage === '2'
         ? { id: '2', caption: 'Segundo', timestamp: '2024-03-04T12:00:00+0000' }
-        : { id: '1', caption: 'Primero', timestamp: '2024-03-05T12:00:00+0000' }
+        : { id: '1', caption: 'Primero', timestamp: '2024-03-05T12:00:00+0000' }),
+      likeCount: 0,
+      photoUrls: [],
+      hashtags: [],
+    }
     return Promise.resolve(
       Response.json({
         posts: [post],
         page: Number(requestedPage),
         totalPages: 20,
-        hasNextPage: true,
-        nextCursor: `cursor-${requestedPage}`,
       }),
     )
   })
@@ -70,8 +79,41 @@ it('shows page links and loads the selected page', async () => {
   fireEvent.click(screen.getByRole('link', { name: '2' }))
 
   expect(await screen.findByText('Segundo')).toBeInTheDocument()
-  expect(fetchMock).toHaveBeenLastCalledWith('/api/instagram/posts?page=2&after=cursor-1')
+  expect(fetchMock).toHaveBeenLastCalledWith('/api/instagram/posts?page=2')
   expect(screen.getByRole('link', { name: '2' })).toHaveAttribute('aria-current', 'page')
+})
+
+it('shows the saved likes, hashtags, and photos', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve(
+        Response.json({
+          posts: [
+            {
+              id: '1',
+              caption: 'Post con foto',
+              timestamp: '2024-03-05T12:00:00+0000',
+              likeCount: 17,
+              photoUrls: ['https://example.com/photo.jpg'],
+              hashtags: ['#arte', '#cultura'],
+            },
+          ],
+          page: 1,
+          totalPages: 1,
+        }),
+      ),
+    ),
+  )
+
+  render(<App />)
+
+  expect(await screen.findByText('Me gusta: 17')).toBeInTheDocument()
+  expect(screen.getByText('#arte #cultura')).toBeInTheDocument()
+  expect(screen.getByRole('img', { name: 'Foto 1 del post de Instagram' })).toHaveAttribute(
+    'src',
+    'https://example.com/photo.jpg',
+  )
 })
 
 it('shows the reason of the failure when the posts cannot be loaded', async () => {

@@ -1,18 +1,19 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useState, type MouseEvent } from 'react'
 import './App.css'
 
 interface Post {
   id: string
   caption: string
   timestamp: string
+  likeCount: number | null
+  photoUrls: string[]
+  hashtags: string[]
 }
 
 interface PostsPage {
   posts: Post[]
   page: number
   totalPages: number
-  hasNextPage: boolean
-  nextCursor?: string
 }
 
 interface PageLoadState {
@@ -55,7 +56,6 @@ async function readFailure(response: Response) {
 
 function App() {
   const [page, setPage] = useState(readPageFromUrl)
-  const cursorMap = useRef<Record<number, string>>({ 1: '' })
   const [loadedPage, setLoadedPage] = useState<PageLoadState>({
     page: 0,
     posts: [],
@@ -77,50 +77,22 @@ function App() {
     let cancelled = false
 
     async function loadPage() {
-      const knownCursors = { ...cursorMap.current }
-      let firstPageToFetch = page
-      while (firstPageToFetch > 1 && knownCursors[firstPageToFetch] === undefined) {
-        firstPageToFetch--
-      }
-
       try {
-        for (let requestedPage = firstPageToFetch; requestedPage <= page; requestedPage++) {
-          if (cancelled) return
-          const query = new URLSearchParams({ page: String(requestedPage) })
-          const cursor = knownCursors[requestedPage]
-          if (cursor) query.set('after', cursor)
+        const response = await fetch(`/api/instagram/posts?page=${page}`)
+        if (!response.ok) throw new Error(await readFailure(response))
+        const result = (await response.json()) as PostsPage
+        if (cancelled) return
 
-          const response = await fetch(`/api/instagram/posts?${query}`)
-          if (!response.ok) throw new Error(await readFailure(response))
-          const result = (await response.json()) as PostsPage
-
-          if (result.nextCursor) knownCursors[requestedPage + 1] = result.nextCursor
-          else delete knownCursors[requestedPage + 1]
-
-          if (page > result.totalPages && result.totalPages > 0) {
-            cursorMap.current = knownCursors
-            const url = new URL(window.location.href)
-            url.searchParams.set('page', String(result.totalPages))
-            window.history.replaceState(null, '', url)
-            setPage(result.totalPages)
-            return
-          }
-
-          if (requestedPage < page && !result.nextCursor) {
-            cursorMap.current = knownCursors
-            const lastPage = result.totalPages || requestedPage
-            const url = new URL(window.location.href)
-            url.searchParams.set('page', String(lastPage))
-            window.history.replaceState(null, '', url)
-            setPage(lastPage)
-            return
-          }
-
-          if (requestedPage === page) {
-            cursorMap.current = knownCursors
-            setLoadedPage({ page, posts: result.posts, totalPages: result.totalPages, failure: null })
-          }
+        const lastPage = Math.max(result.totalPages, 1)
+        if (page > lastPage) {
+          const url = new URL(window.location.href)
+          url.searchParams.set('page', String(lastPage))
+          window.history.replaceState(null, '', url)
+          setPage(lastPage)
+          return
         }
+
+        setLoadedPage({ page, posts: result.posts, totalPages: result.totalPages, failure: null })
       } catch (error: unknown) {
         if (cancelled) return
         console.error('Failed to fetch Instagram posts:', error)
@@ -161,6 +133,17 @@ function App() {
               {new Date(post.timestamp).toLocaleDateString('es-ES')}
             </time>
             <p>{formatCaption(post.caption)}</p>
+            {post.likeCount !== null && <p>Me gusta: {post.likeCount}</p>}
+            {post.hashtags.length > 0 && <p>{post.hashtags.join(' ')}</p>}
+            {post.photoUrls.map((photoUrl, index) => (
+              <a href={photoUrl} key={photoUrl} target="_blank" rel="noreferrer">
+                <img
+                  className="post-photo"
+                  src={photoUrl}
+                  alt={`Foto ${index + 1} del post de Instagram`}
+                />
+              </a>
+            ))}
           </li>
         ))}
       </ul>
