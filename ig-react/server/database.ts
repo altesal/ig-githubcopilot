@@ -6,6 +6,7 @@ interface StoredPostRow {
   id: string
   caption: string
   timestamp: string | Date
+  eventdate: string | Date | null
   like_count: number | null
   photo_urls: unknown
   hashtags: unknown
@@ -24,7 +25,12 @@ interface CaptionRow {
   caption: string
 }
 
-interface StoredPostsPage extends PostsPage {
+interface StoredPost extends Post {
+  eventDate: string | null
+}
+
+interface StoredPostsPage extends Omit<PostsPage, 'posts'> {
+  posts: StoredPost[]
   mcmHashtags: string[]
 }
 
@@ -101,14 +107,20 @@ function readStringArray(value: unknown, column: string): string[] {
   return value
 }
 
-function toPost(row: StoredPostRow): Post {
+function toPost(row: StoredPostRow): StoredPost {
   const timestamp = row.timestamp instanceof Date ? row.timestamp : new Date(row.timestamp)
   if (Number.isNaN(timestamp.getTime())) throw new Error('Invalid post timestamp returned from PostgreSQL')
+  const eventDate =
+    row.eventdate instanceof Date ? row.eventdate.toISOString().slice(0, 10) : row.eventdate
+  if (eventDate !== null && !/^\d{4}-\d{2}-\d{2}$/u.test(eventDate)) {
+    throw new Error('Invalid event date returned from PostgreSQL')
+  }
 
   return {
     id: row.id,
     caption: row.caption,
     timestamp: timestamp.toISOString(),
+    eventDate,
     likeCount: row.like_count,
     photoUrls: readStringArray(row.photo_urls, 'photo_urls'),
     hashtags: readStringArray(row.hashtags, 'hashtags'),
@@ -140,12 +152,13 @@ export async function getStoredInstagramPosts(
         instagram_post_id AS id,
         caption,
         posted_at AS timestamp,
+        eventdate,
         like_count,
         photo_urls,
         hashtags
       FROM instagram_posts
       WHERE hashtags @> ${hashtagFilter}::jsonb
-      ORDER BY posted_at DESC, instagram_post_id
+      ORDER BY eventdate DESC NULLS LAST, posted_at DESC, instagram_post_id
       LIMIT ${postsPerPage}
       OFFSET ${offset}
     `,

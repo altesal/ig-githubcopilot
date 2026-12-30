@@ -5,6 +5,7 @@ interface Post {
   id: string
   caption: string
   timestamp: string
+  eventDate: string | null
   likeCount: number | null
   photoUrls: string[]
   hashtags: string[]
@@ -25,11 +26,20 @@ interface PageLoadState {
   failure: string | null
 }
 
-const MAX_CAPTION_LENGTH = 256
-
 function formatCaption(caption: string) {
-  if (caption.length <= MAX_CAPTION_LENGTH) return caption
-  return caption.slice(0, MAX_CAPTION_LENGTH) + '…'
+  return caption
+    .replace(/(?<!\d)\d{8}(?!\d)/gu, '')
+    .replace(/^\s*(?:#[\p{L}\p{N}_]+\s*)+/u, '')
+    .replace(/(?:\s+#[\p{L}\p{N}_]+)+\s*$/u, '')
+    .replace(/[ \t]{2,}/gu, ' ')
+    .replace(/[ \t]*\n[ \t]*/gu, '\n')
+    .replace(/\n{3,}/gu, '\n\n')
+    .trim()
+}
+
+function formatEventDate(eventDate: string) {
+  const [year, month, day] = eventDate.split('-')
+  return `${day}/${month}/${year}`
 }
 
 function readPageFromUrl() {
@@ -183,7 +193,7 @@ function App() {
         </ul>
       </aside>
       <main className="posts-content">
-        <h1>Posts de Instagram</h1>
+        <h1>MCM</h1>
         {selectedHashtag && (
           <p className="active-filter">
             Filtro: {selectedHashtag.slice(1, -4).toUpperCase()}
@@ -191,15 +201,33 @@ function App() {
         )}
         {isLoading && <p role="status">Cargando publicaciones de la página {page}...</p>}
         {failure && <p role="alert">No se pudieron cargar las publicaciones: {failure}</p>}
-        <ul>
+        <ul className="posts-list">
           {posts.map((post) => (
             <li key={post.id}>
-              <time dateTime={post.timestamp}>
-                {new Date(post.timestamp).toLocaleDateString('es-ES')}
-              </time>
-              <p>{formatCaption(post.caption)}</p>
-              {post.likeCount !== null && <p>Me gusta: {post.likeCount}</p>}
-              {post.hashtags.length > 0 && <p>{post.hashtags.join(' ')}</p>}
+              <p className="post-caption">
+                {post.likeCount !== null && (
+                  <>
+                    <span
+                      className="like-count"
+                      role="img"
+                      aria-label={`Me gusta: ${post.likeCount}`}
+                    >
+                      <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.51L12 21.35Z" />
+                      </svg>
+                      {post.likeCount}
+                    </span>
+                  </>
+                )}
+                {post.eventDate && (
+                  <>
+                    {(post.likeCount !== null || post.caption) && ' '}
+                    <time dateTime={post.eventDate}>{formatEventDate(post.eventDate)}</time>
+                  </>
+                )}
+                {post.eventDate && post.caption && ' '}
+                {formatCaption(post.caption)}
+              </p>
               {post.photoUrls.length > 0 && (
                 <div className="post-photos">
                   {post.photoUrls.map((photoUrl, index) => (

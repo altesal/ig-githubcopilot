@@ -79,6 +79,29 @@
   padding-inline: 24px;
 }
 
+.posts-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.post-caption {
+  text-align: left;
+}
+
+.like-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #e25563;
+}
+
+.like-count svg {
+  width: 1em;
+  height: 1em;
+  fill: currentColor;
+}
+
 .active-filter {
   margin-bottom: 12px;
 }

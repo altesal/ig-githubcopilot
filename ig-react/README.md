@@ -14,7 +14,7 @@ PS C:\repo\mirepo> npm run dev
 
 Define `VITE_POSTS_PER_PAGE` en `.env` para el servidor local y en las variables de entorno del proyecto Vercel para el despliegue. El valor predeterminado es `12`; se aceptan enteros entre 1 y 100. Esta variable solo controla la paginación de lectura de la aplicación.
 
-La API pagina los posts guardados en PostgreSQL. El lateral muestra los hashtags que terminan en `_mcm`, sin `#` ni sufijo y en mayúsculas; al seleccionarlos, los posts se filtran por ese hashtag y la paginación se aplica al resultado filtrado.
+La API pagina los posts guardados en PostgreSQL, ordenados por `eventdate` descendente (sin fecha, al final). Cada post muestra el corazón con los likes, `eventdate` en formato `dd/mm/yyyy` y después el caption completo, sin la fecha de publicación, cadenas `YYYYMMDD` ni hashtags al principio o al final; los hashtags insertados en medio del texto se conservan. El lateral muestra los hashtags que terminan en `_mcm`, sin `#` ni sufijo y en mayúsculas; al seleccionarlos, los posts se filtran por ese hashtag y la paginación se aplica al resultado filtrado.
 
 ## PostgreSQL en Neon y sincronización
 

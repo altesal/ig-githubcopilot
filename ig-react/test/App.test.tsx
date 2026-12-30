@@ -18,7 +18,13 @@ function stubPostsResponse(
     vi.fn(() =>
       Promise.resolve(
         Response.json({
-          posts: posts.map((post) => ({ ...post, likeCount: null, photoUrls: [], hashtags: [] })),
+          posts: posts.map((post) => ({
+            ...post,
+            eventDate: null,
+            likeCount: null,
+            photoUrls: [],
+            hashtags: [],
+          })),
           page: 1,
           totalPages,
           hasNextPage: totalPages > 1,
@@ -29,20 +35,25 @@ function stubPostsResponse(
   )
 }
 
-it('shows the date and the first 256 characters of each post', async () => {
-  const longCaption = 'a'.repeat(256) + 'b'.repeat(50)
+it('shows full captions without date strings or edge hashtags', async () => {
+  const longCaption = 'a'.repeat(300)
   stubPostsResponse([
-    { id: '1', caption: 'Primer post', timestamp: '2024-03-05T12:00:00+0000' },
+    {
+      id: '1',
+      caption: '20240305 #inicio_mcm Texto #barcelona_mcm en Barcelona #final_mcm',
+      timestamp: '2024-03-05T12:00:00+0000',
+    },
     { id: '2', caption: longCaption, timestamp: '2024-03-04T12:00:00+0000' },
   ])
 
   render(<App />)
 
-  expect(await screen.findByText('Primer post')).toBeInTheDocument()
-  expect(screen.getByText('5/3/2024')).toBeInTheDocument()
-  expect(screen.getByText('4/3/2024')).toBeInTheDocument()
-  expect(screen.getByText('a'.repeat(256) + '…')).toBeInTheDocument()
-  expect(screen.queryByText(/b/)).not.toBeInTheDocument()
+  expect(await screen.findByText('Texto #barcelona_mcm en Barcelona')).toBeInTheDocument()
+  expect(screen.getByText(longCaption)).toBeInTheDocument()
+  expect(screen.queryByText(/20240305/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/#inicio_mcm|#final_mcm/)).not.toBeInTheDocument()
+  expect(screen.queryByText('5/3/2024')).not.toBeInTheDocument()
+  expect(screen.queryByText('4/3/2024')).not.toBeInTheDocument()
   expect(screen.queryByText(/Cargando publicaciones/)).not.toBeInTheDocument()
 })
 
@@ -98,6 +109,7 @@ it('shows MCM hashtags as clean labels and filters posts when selected', async (
                 id: '1',
                 caption: 'Post de cultura',
                 timestamp: '2024-03-05T12:00:00+0000',
+                eventDate: null,
                 likeCount: null,
                 photoUrls: [],
                 hashtags: ['#cultura_mcm'],
@@ -126,7 +138,7 @@ it('shows MCM hashtags as clean labels and filters posts when selected', async (
   expect(cultureFilter).toHaveAttribute('aria-pressed', 'true')
 })
 
-it('shows the saved likes, hashtags, and photos', async () => {
+it('shows the heart before the caption, hides hashtags, and displays photos', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(() =>
@@ -137,6 +149,7 @@ it('shows the saved likes, hashtags, and photos', async () => {
               id: '1',
               caption: 'Post con foto',
               timestamp: '2024-03-05T12:00:00+0000',
+              eventDate: '2024-03-06',
               likeCount: 17,
               photoUrls: ['https://example.com/photo.jpg'],
               hashtags: ['#arte', '#cultura'],
@@ -152,8 +165,11 @@ it('shows the saved likes, hashtags, and photos', async () => {
 
   render(<App />)
 
-  expect(await screen.findByText('Me gusta: 17')).toBeInTheDocument()
-  expect(screen.getByText('#arte #cultura')).toBeInTheDocument()
+  const heart = await screen.findByRole('img', { name: 'Me gusta: 17' })
+  expect(heart).toBeInTheDocument()
+  expect(heart.parentElement).toHaveClass('post-caption')
+  expect(heart.parentElement).toHaveTextContent('17 06/03/2024 Post con foto')
+  expect(screen.queryByText('#arte #cultura')).not.toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'Foto 1 del post de Instagram' })).toHaveAttribute(
     'src',
     'https://example.com/photo.jpg',

@@ -18,6 +18,7 @@ it('returns the requested posts from PostgreSQL without calling Instagram', asyn
         id: '1',
         caption: 'Hola #cultura',
         timestamp: '2024-03-05T12:00:00.000Z',
+        eventDate: '2024-03-06',
         likeCount: 3,
         photoUrls: ['https://example.com/photo.jpg'],
         hashtags: ['#cultura'],
