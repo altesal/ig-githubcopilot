@@ -98,6 +98,8 @@ it('shows page links and loads the selected page', async () => {
 
 it('shows MCM hashtags as clean labels and filters posts when selected', async () => {
   const mcmHashtags = ['#cultura_mcm', '#museo_mcm']
+  const scrollTo = vi.fn()
+  vi.stubGlobal('scrollTo', scrollTo)
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
     const url = new URL(String(input), window.location.origin)
     const hashtag = url.searchParams.get('hashtag')
@@ -136,6 +138,7 @@ it('shows MCM hashtags as clean labels and filters posts when selected', async (
   expect(await screen.findByText('Post de cultura')).toBeInTheDocument()
   expect(fetchMock).toHaveBeenLastCalledWith('/api/instagram/posts?page=1&hashtag=%23cultura_mcm')
   expect(cultureFilter).toHaveAttribute('aria-pressed', 'true')
+  expect(scrollTo).toHaveBeenCalledWith(0, 0)
 })
 
 it('shows the heart before the caption, hides hashtags, and displays photos', async () => {

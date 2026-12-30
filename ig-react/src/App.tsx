@@ -161,6 +161,7 @@ function App() {
     window.history.pushState(null, '', url)
     setPage(1)
     setSelectedHashtag(hashtag)
+    window.scrollTo(0, 0)
   }
 
   return (
