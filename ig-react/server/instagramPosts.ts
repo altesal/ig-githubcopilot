@@ -1,9 +1,10 @@
 const GRAPH_API_URL = 'https://graph.facebook.com/v21.0'
 const DEFAULT_POSTS_PER_PAGE = 12
-const MAX_POSTS_PER_PAGE = 100
+const DEFAULT_POSTS_PER_SYNC = 12
+const MAX_POSTS_PER_REQUEST = 100
 const CACHE_TTL_MS = 10 * 60 * 1000
 
-interface Credentials {
+export interface InstagramCredentials {
   userId: string
   accessToken: string
   account: string
@@ -13,6 +14,9 @@ export interface Post {
   id: string
   caption: string
   timestamp: string
+  likeCount: number | null
+  photoUrls: string[]
+  hashtags: string[]
 }
 
 export interface PostsPage {
@@ -30,11 +34,23 @@ interface MetaMediaPage {
   after?: string
 }
 
+interface MetaMedia {
+  id: string
+  caption?: string
+  timestamp: string
+  like_count?: number
+  media_type?: string
+  media_url?: string
+  children?: {
+    data?: { media_type?: string; media_url?: string }[]
+  }
+}
+
 interface BusinessDiscoveryResponse {
   business_discovery?: {
     media_count?: number
     media?: {
-      data?: { id: string; caption?: string; timestamp: string }[]
+      data?: MetaMedia[]
       paging?: { next?: string; cursors?: { after?: string } }
     }
   }
@@ -51,12 +67,51 @@ interface CachedMetaPage {
 
 const metaPageCache = new Map<string, CachedMetaPage>()
 
+function getHashtags(caption: string) {
+  return [...new Set(caption.match(/#[\p{L}\p{N}_]+/gu) ?? [])]
+}
+
+function getPhotoUrls(media: MetaMedia) {
+  if (media.media_type === 'IMAGE' && media.media_url) return [media.media_url]
+  if (media.media_type !== 'CAROUSEL_ALBUM') return []
+  return [
+    ...new Set(
+      (media.children?.data ?? [])
+        .filter(
+          (child): child is { media_type: string; media_url: string } =>
+            child.media_type === 'IMAGE' && typeof child.media_url === 'string',
+        )
+        .map((child) => child.media_url),
+    ),
+  ]
+}
+
+function normalizeMedia(media: MetaMedia): Post {
+  const caption = media.caption ?? ''
+  return {
+    id: media.id,
+    caption,
+    timestamp: media.timestamp,
+    likeCount: media.like_count ?? null,
+    photoUrls: getPhotoUrls(media),
+    hashtags: getHashtags(caption),
+  }
+}
+
 export function getPostsPerPage(value = process.env.VITE_POSTS_PER_PAGE): number {
   const postsPerPage = value ? Number(value) : DEFAULT_POSTS_PER_PAGE
-  if (!Number.isInteger(postsPerPage) || postsPerPage < 1 || postsPerPage > MAX_POSTS_PER_PAGE) {
-    throw new Error(`VITE_POSTS_PER_PAGE must be an integer between 1 and ${MAX_POSTS_PER_PAGE}`)
+  if (!Number.isInteger(postsPerPage) || postsPerPage < 1 || postsPerPage > MAX_POSTS_PER_REQUEST) {
+    throw new Error(`VITE_POSTS_PER_PAGE must be an integer between 1 and ${MAX_POSTS_PER_REQUEST}`)
   }
   return postsPerPage
+}
+
+export function getPostsPerSync(value = process.env.VITE_POSTS_PER_SYNC): number {
+  const postsPerSync = value ? Number(value) : DEFAULT_POSTS_PER_SYNC
+  if (!Number.isInteger(postsPerSync) || postsPerSync < 1 || postsPerSync > MAX_POSTS_PER_REQUEST) {
+    throw new Error(`VITE_POSTS_PER_SYNC must be an integer between 1 and ${MAX_POSTS_PER_REQUEST}`)
+  }
+  return postsPerSync
 }
 
 async function describeRejection(response: Response) {
@@ -76,17 +131,21 @@ async function fetchFromInstagram(url: URL) {
   }
 }
 
-function createMetaUrl({ userId, accessToken, account }: Credentials, postsPerPage: number, cursor?: string) {
+function createMetaUrl(
+  { userId, accessToken, account }: InstagramCredentials,
+  postsPerPage: number,
+  cursor?: string,
+) {
   const url = new URL(`${GRAPH_API_URL}/${userId}`)
   url.searchParams.set(
     'fields',
-    `business_discovery.username(${account}){media_count,media${cursor ? `.after(${cursor})` : ''}.limit(${postsPerPage}){id,caption,timestamp}}`,
+    `business_discovery.username(${account}){media_count,media${cursor ? `.after(${cursor})` : ''}.limit(${postsPerPage}){id,caption,timestamp,like_count,media_type,media_url,children{media_type,media_url}}}`,
   )
   url.searchParams.set('access_token', accessToken)
   return url
 }
 
-function getCacheKey(credentials: Credentials, postsPerPage: number, cursor: string) {
+function getCacheKey(credentials: InstagramCredentials, postsPerPage: number, cursor: string) {
   return JSON.stringify([credentials.userId, credentials.account, postsPerPage, cursor])
 }
 
@@ -98,9 +157,9 @@ function getTotalPages(metaPage: MetaMediaPage, page: number, postsPerPage: numb
     : Math.ceil(metaPage.mediaCount / postsPerPage)
 }
 
-function cacheMetaPage(key: string, url: URL): Promise<MetaMediaPage> {
+function cacheMetaPage(key: string, url: URL, refresh = false): Promise<MetaMediaPage> {
   const existing = metaPageCache.get(key)
-  if (existing && existing.expiresAt > Date.now()) return existing.response
+  if (!refresh && existing && existing.expiresAt > Date.now()) return existing.response
   if (existing) metaPageCache.delete(key)
 
   const response = (async () => {
@@ -112,7 +171,7 @@ function cacheMetaPage(key: string, url: URL): Promise<MetaMediaPage> {
     if (!media?.data) throw new Error('Instagram API returned an invalid media response')
 
     return {
-      posts: media.data.map(({ id, caption = '', timestamp }) => ({ id, caption, timestamp })),
+      posts: media.data.map(normalizeMedia),
       mediaCount: body.business_discovery?.media_count,
       nextUrl: media.paging?.next,
       after: media.paging?.cursors?.after,
@@ -131,7 +190,7 @@ function cacheMetaPage(key: string, url: URL): Promise<MetaMediaPage> {
 }
 
 export async function getInstagramPosts(
-  credentials: Credentials,
+  credentials: InstagramCredentials,
   page: number,
   postsPerPage = getPostsPerPage(),
   after?: string,
@@ -201,4 +260,53 @@ export async function getInstagramPosts(
   }
 
   throw new Error('Could not resolve the requested Instagram page')
+}
+
+export async function getAllInstagramPosts(
+  credentials: InstagramCredentials,
+  pauseBetweenPages: () => Promise<void> = () => new Promise((resolve) => setTimeout(resolve, 1000)),
+): Promise<Post[]> {
+  const postsPerRequest = getPostsPerSync()
+  const posts: Post[] = []
+  const visitedCursors = new Set<string>()
+  let cursor: string | undefined
+  let expectedPostCount: number | undefined
+
+  for (;;) {
+    const cursorKey = cursor ?? 'first'
+    if (visitedCursors.has(cursorKey)) {
+      throw new Error('Instagram API returned a repeated pagination cursor')
+    }
+    visitedCursors.add(cursorKey)
+
+    const metaPage = await cacheMetaPage(
+      getCacheKey(credentials, postsPerRequest, cursorKey),
+      createMetaUrl(credentials, postsPerRequest, cursor),
+      true,
+    )
+    expectedPostCount ??= metaPage.mediaCount
+    posts.push(...metaPage.posts)
+
+    const morePostsExpected = expectedPostCount !== undefined && posts.length < expectedPostCount
+    if (!metaPage.nextUrl && !morePostsExpected) {
+      return posts
+    }
+    if (!metaPage.after) {
+      if (morePostsExpected) {
+        throw new Error(
+          `Instagram reports ${expectedPostCount} posts, but returned no continuation cursor after ${posts.length}`,
+        )
+      }
+      throw new Error('Instagram API returned an invalid pagination cursor')
+    }
+    if (metaPage.nextUrl) {
+      const nextUrl = new URL(metaPage.nextUrl)
+      if (nextUrl.hostname !== 'graph.facebook.com') {
+        throw new Error('Instagram API returned an invalid pagination URL')
+      }
+    }
+
+    await pauseBetweenPages()
+    cursor = metaPage.after
+  }
 }

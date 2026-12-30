@@ -2,7 +2,11 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "functions": {
     "api/instagram/posts.ts": {
-      "includeFiles": "server/instagramPosts.ts"
+      "includeFiles": "server/**/*.ts"
+    },
+    "api/instagram/sync.ts": {
+      "includeFiles": "server/**/*.ts",
+      "maxDuration": 300
     }
   }
 }
