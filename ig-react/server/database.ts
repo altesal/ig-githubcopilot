@@ -15,9 +15,17 @@ interface CountRow {
   total_count: number
 }
 
+interface HashtagRow {
+  hashtag: string
+}
+
 interface CaptionRow {
   id: string
   caption: string
+}
+
+interface StoredPostsPage extends PostsPage {
+  mcmHashtags: string[]
 }
 
 type NeonSql = ReturnType<typeof neon>
@@ -107,7 +115,11 @@ function toPost(row: StoredPostRow): Post {
   }
 }
 
-export async function getStoredInstagramPosts(page: number, postsPerPage: number): Promise<PostsPage> {
+export async function getStoredInstagramPosts(
+  page: number,
+  postsPerPage: number,
+  hashtag?: string,
+): Promise<StoredPostsPage> {
   if (!Number.isSafeInteger(page) || page < 1) throw new Error('Page must be a positive integer')
   if (!Number.isSafeInteger(postsPerPage) || postsPerPage < 1) {
     throw new Error('Posts per page must be a positive integer')
@@ -116,8 +128,13 @@ export async function getStoredInstagramPosts(page: number, postsPerPage: number
   await ensureSchema()
   const sql = getSqlClient()
   const offset = (page - 1) * postsPerPage
-  const [countRows, rows] = await sql.transaction([
-    sql`SELECT count(*)::int AS total_count FROM instagram_posts`,
+  const hashtagFilter = JSON.stringify(hashtag === undefined ? [] : [hashtag])
+  const [countRows, rows, hashtagRows] = await sql.transaction([
+    sql`
+      SELECT count(*)::int AS total_count
+      FROM instagram_posts
+      WHERE hashtags @> ${hashtagFilter}::jsonb
+    `,
     sql`
       SELECT
         instagram_post_id AS id,
@@ -127,19 +144,29 @@ export async function getStoredInstagramPosts(page: number, postsPerPage: number
         photo_urls,
         hashtags
       FROM instagram_posts
+      WHERE hashtags @> ${hashtagFilter}::jsonb
       ORDER BY posted_at DESC, instagram_post_id
       LIMIT ${postsPerPage}
       OFFSET ${offset}
     `,
+    sql`
+      SELECT DISTINCT tag.value AS hashtag
+      FROM instagram_posts
+      CROSS JOIN LATERAL jsonb_array_elements_text(hashtags) AS tag(value)
+      WHERE RIGHT(LOWER(tag.value), 4) = '_mcm'
+      ORDER BY hashtag
+    `,
   ], { isolationLevel: 'RepeatableRead', readOnly: true })
   const totalPosts = (countRows as CountRow[])[0]?.total_count ?? 0
   const posts = (rows as StoredPostRow[]).map(toPost)
+  const mcmHashtags = (hashtagRows as HashtagRow[]).map(({ hashtag }) => hashtag)
 
   return {
     posts,
     page,
     totalPages: Math.ceil(totalPosts / postsPerPage),
     hasNextPage: page < Math.ceil(totalPosts / postsPerPage),
+    mcmHashtags,
   }
 }
 

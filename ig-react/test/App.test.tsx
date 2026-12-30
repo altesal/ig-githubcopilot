@@ -22,6 +22,7 @@ function stubPostsResponse(
           page: 1,
           totalPages,
           hasNextPage: totalPages > 1,
+          mcmHashtags: [],
         }),
       ),
     ),
@@ -61,6 +62,7 @@ it('shows page links and loads the selected page', async () => {
         posts: [post],
         page: Number(requestedPage),
         totalPages: 20,
+        mcmHashtags: [],
       }),
     )
   })
@@ -83,6 +85,47 @@ it('shows page links and loads the selected page', async () => {
   expect(screen.getByRole('link', { name: '2' })).toHaveAttribute('aria-current', 'page')
 })
 
+it('shows MCM hashtags as clean labels and filters posts when selected', async () => {
+  const mcmHashtags = ['#cultura_mcm', '#museo_mcm']
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    const url = new URL(String(input), window.location.origin)
+    const hashtag = url.searchParams.get('hashtag')
+    return Promise.resolve(
+      Response.json({
+        posts: hashtag
+          ? [
+              {
+                id: '1',
+                caption: 'Post de cultura',
+                timestamp: '2024-03-05T12:00:00+0000',
+                likeCount: null,
+                photoUrls: [],
+                hashtags: ['#cultura_mcm'],
+              },
+            ]
+          : [],
+        page: 1,
+        totalPages: hashtag ? 1 : 0,
+        hasNextPage: false,
+        mcmHashtags,
+      }),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  render(<App />)
+
+  const cultureFilter = await screen.findByRole('button', { name: 'CULTURA' })
+  expect(screen.getByRole('button', { name: 'MUSEO' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '#cultura_mcm' })).not.toBeInTheDocument()
+
+  fireEvent.click(cultureFilter)
+
+  expect(await screen.findByText('Post de cultura')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenLastCalledWith('/api/instagram/posts?page=1&hashtag=%23cultura_mcm')
+  expect(cultureFilter).toHaveAttribute('aria-pressed', 'true')
+})
+
 it('shows the saved likes, hashtags, and photos', async () => {
   vi.stubGlobal(
     'fetch',
@@ -101,6 +144,7 @@ it('shows the saved likes, hashtags, and photos', async () => {
           ],
           page: 1,
           totalPages: 1,
+          mcmHashtags: [],
         }),
       ),
     ),

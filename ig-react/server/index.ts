@@ -1,6 +1,7 @@
 import { createServer } from 'node:http'
 import { getStoredInstagramPosts } from './database.ts'
 import { getPostsPerPage } from './instagramPosts.ts'
+import { parsePostsQuery } from './postsQuery.ts'
 
 
 const { PORT = '3001' } = process.env
@@ -25,14 +26,14 @@ createServer((request, response) => {
     return
   }
 
-  const page = Number(url.searchParams.get('page') ?? '1')
-  if (!Number.isSafeInteger(page) || page < 1) {
+  const query = parsePostsQuery(url)
+  if ('error' in query) {
     response
       .writeHead(400, { 'Content-Type': 'application/json' })
-      .end(JSON.stringify({ message: 'El parámetro page debe ser un entero positivo' }))
+      .end(JSON.stringify({ message: query.error }))
     return
   }
-  getStoredInstagramPosts(page, postsPerPage)
+  getStoredInstagramPosts(query.page, postsPerPage, query.hashtag)
     .then((postsPage) => {
       response
         .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })

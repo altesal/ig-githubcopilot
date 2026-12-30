@@ -26,6 +26,7 @@ it('returns the requested posts from PostgreSQL without calling Instagram', asyn
     page: 1,
     totalPages: 1,
     hasNextPage: false,
+    mcmHashtags: ['#cultura_mcm'],
   }
   vi.mocked(getStoredInstagramPosts).mockResolvedValue(storedPage)
   vi.stubEnv('VITE_POSTS_PER_PAGE', '2')
@@ -35,7 +36,34 @@ it('returns the requested posts from PostgreSQL without calling Instagram', asyn
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual(storedPage)
   expect(response.headers.get('Cache-Control')).toBe('no-store')
-  expect(getStoredInstagramPosts).toHaveBeenCalledWith(1, 2)
+  expect(getStoredInstagramPosts).toHaveBeenCalledWith(1, 2, undefined)
+})
+
+it('passes an MCM hashtag filter to the PostgreSQL query', async () => {
+  vi.stubEnv('VITE_POSTS_PER_PAGE', '12')
+  vi.mocked(getStoredInstagramPosts).mockResolvedValue({
+    posts: [],
+    page: 1,
+    totalPages: 0,
+    hasNextPage: false,
+    mcmHashtags: ['#cultura_mcm'],
+  })
+
+  const response = await GET(
+    new Request('https://example.com/api/instagram/posts?page=1&hashtag=%23cultura_mcm'),
+  )
+
+  expect(response.status).toBe(200)
+  expect(getStoredInstagramPosts).toHaveBeenCalledWith(1, 12, '#cultura_mcm')
+})
+
+it('rejects hashtag filters without the MCM suffix', async () => {
+  const response = await GET(
+    new Request('https://example.com/api/instagram/posts?page=1&hashtag=%23cultura'),
+  )
+
+  expect(response.status).toBe(400)
+  expect(getStoredInstagramPosts).not.toHaveBeenCalled()
 })
 
 it('rejects invalid page numbers without querying PostgreSQL', async () => {
