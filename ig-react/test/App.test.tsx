@@ -114,6 +114,8 @@ it('shows the saved likes, hashtags, and photos', async () => {
     'src',
     'https://example.com/photo.jpg',
   )
+  expect(screen.getByRole('img', { name: 'Foto 1 del post de Instagram' }).parentElement?.parentElement)
+    .toHaveClass('post-photos')
 })
 
 it('shows the reason of the failure when the posts cannot be loaded', async () => {

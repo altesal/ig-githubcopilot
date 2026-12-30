@@ -37,6 +37,14 @@ Authorization: Bearer <SYNC_SECRET>
 
 No publiques ni compartas `DATABASE_URL`, `IG_ACCESS_TOKEN` o `SYNC_SECRET`. Si la cuenta crece hasta que el recorrido exceda los 300 segundos, habrá que dividirlo en ejecuciones reanudables.
 
+```
+$secure = Read-Host "SYNC_SECRET" -AsSecureString
+$secret = [System.Net.NetworkCredential]::new("", $secure).Password
+Invoke-RestMethod -Method Post `
+  -Uri "https://ig-githubcopilot-ofklborlu-mcmwork.vercel.app/api/instagram/sync" `
+  -Headers @{ Authorization = "Bearer $secret" }
+Remove-Variable secret, secure
+```
 
 # Crear el proyecto
 ```

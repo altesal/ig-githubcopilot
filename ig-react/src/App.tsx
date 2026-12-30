@@ -135,15 +135,19 @@ function App() {
             <p>{formatCaption(post.caption)}</p>
             {post.likeCount !== null && <p>Me gusta: {post.likeCount}</p>}
             {post.hashtags.length > 0 && <p>{post.hashtags.join(' ')}</p>}
-            {post.photoUrls.map((photoUrl, index) => (
-              <a href={photoUrl} key={photoUrl} target="_blank" rel="noreferrer">
-                <img
-                  className="post-photo"
-                  src={photoUrl}
-                  alt={`Foto ${index + 1} del post de Instagram`}
-                />
-              </a>
-            ))}
+            {post.photoUrls.length > 0 && (
+              <div className="post-photos">
+                {post.photoUrls.map((photoUrl, index) => (
+                  <a href={photoUrl} key={photoUrl} target="_blank" rel="noreferrer">
+                    <img
+                      className="post-photo"
+                      src={photoUrl}
+                      alt={`Foto ${index + 1} del post de Instagram`}
+                    />
+                  </a>
+                ))}
+              </div>
+            )}
           </li>
         ))}
       </ul>
