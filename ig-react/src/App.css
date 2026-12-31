@@ -247,10 +247,10 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .hashtag-sidebar {
-    padding: 16px;
-    border-right: 0;
-    border-bottom: 1px solid var(--border);
+  .hashtag-sidebar,
+  .active-hashtag-filter,
+  .search-result-info--filter-only {
+    display: none;
   }
 
   .posts-content {
