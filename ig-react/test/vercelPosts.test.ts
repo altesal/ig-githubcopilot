@@ -37,7 +37,7 @@ it('returns the requested posts from PostgreSQL without calling Instagram', asyn
   expect(response.status).toBe(200)
   expect(await response.json()).toEqual(storedPage)
   expect(response.headers.get('Cache-Control')).toBe('no-store')
-  expect(getStoredInstagramPosts).toHaveBeenCalledWith(1, 2, undefined)
+  expect(getStoredInstagramPosts).toHaveBeenCalledWith(1, 2, undefined, undefined)
 })
 
 it('passes an MCM hashtag filter to the PostgreSQL query', async () => {
@@ -55,7 +55,37 @@ it('passes an MCM hashtag filter to the PostgreSQL query', async () => {
   )
 
   expect(response.status).toBe(200)
-  expect(getStoredInstagramPosts).toHaveBeenCalledWith(1, 12, '#cultura_mcm')
+  expect(getStoredInstagramPosts).toHaveBeenCalledWith(1, 12, '#cultura_mcm', undefined)
+})
+
+it('passes caption search and hashtag filters to PostgreSQL together', async () => {
+  vi.stubEnv('VITE_POSTS_PER_PAGE', '12')
+  vi.mocked(getStoredInstagramPosts).mockResolvedValue({
+    posts: [],
+    page: 1,
+    totalPages: 0,
+    hasNextPage: false,
+    mcmHashtags: [],
+  })
+
+  const response = await GET(
+    new Request(
+      'https://example.com/api/instagram/posts?page=1&hashtag=%23cultura_mcm&search=Fiesta',
+    ),
+  )
+
+  expect(response.status).toBe(200)
+  expect(getStoredInstagramPosts).toHaveBeenCalledWith(1, 12, '#cultura_mcm', 'Fiesta')
+})
+
+it('rejects caption searches longer than the configured maximum', async () => {
+  const search = 'a'.repeat(201)
+  const response = await GET(
+    new Request(`https://example.com/api/instagram/posts?page=1&search=${search}`),
+  )
+
+  expect(response.status).toBe(400)
+  expect(getStoredInstagramPosts).not.toHaveBeenCalled()
 })
 
 it('rejects hashtag filters without the MCM suffix', async () => {

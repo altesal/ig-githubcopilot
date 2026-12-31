@@ -137,6 +137,7 @@ export async function getStoredInstagramPosts(
   page: number,
   postsPerPage: number,
   hashtag?: string,
+  search?: string,
 ): Promise<StoredPostsPage> {
   if (!Number.isSafeInteger(page) || page < 1) throw new Error('Page must be a positive integer')
   if (!Number.isSafeInteger(postsPerPage) || postsPerPage < 1) {
@@ -147,11 +148,13 @@ export async function getStoredInstagramPosts(
   const sql = getSqlClient()
   const offset = (page - 1) * postsPerPage
   const hashtagFilter = JSON.stringify(hashtag === undefined ? [] : [hashtag])
+  const captionSearch = search ?? ''
   const [countRows, rows, hashtagRows] = await sql.transaction([
     sql`
       SELECT count(*)::int AS total_count
       FROM instagram_posts
       WHERE hashtags @> ${hashtagFilter}::jsonb
+        AND strpos(lower(caption), lower(${captionSearch})) > 0
     `,
     sql`
       SELECT
@@ -164,6 +167,7 @@ export async function getStoredInstagramPosts(
         hashtags
       FROM instagram_posts
       WHERE hashtags @> ${hashtagFilter}::jsonb
+        AND strpos(lower(caption), lower(${captionSearch})) > 0
       ORDER BY eventdate DESC NULLS LAST, posted_at DESC, instagram_post_id
       LIMIT ${postsPerPage}
       OFFSET ${offset}

@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useState, type FormEvent, type MouseEvent } from 'react'
 import './App.css'
 
 interface Post {
@@ -21,6 +21,7 @@ interface PostsPage {
 interface PageLoadState {
   page: number
   hashtag: string | null
+  search: string
   posts: Post[]
   totalPages: number
   failure: string | null
@@ -61,6 +62,10 @@ function readHashtagFromUrl() {
   return new URLSearchParams(window.location.search).get('hashtag')
 }
 
+function readSearchFromUrl() {
+  return new URLSearchParams(window.location.search).get('search') ?? ''
+}
+
 function getVisiblePages(totalPages: number, currentPage: number) {
   const pages = new Set([1, 2, 3, currentPage - 1, currentPage, currentPage + 1, totalPages])
   const sortedPages = [...pages].filter((page) => page > 0 && page <= totalPages).sort((a, b) => a - b)
@@ -83,16 +88,22 @@ async function readFailure(response: Response) {
 function App() {
   const [page, setPage] = useState(readPageFromUrl)
   const [selectedHashtag, setSelectedHashtag] = useState(readHashtagFromUrl)
+  const [selectedSearch, setSelectedSearch] = useState(readSearchFromUrl)
+  const [searchText, setSearchText] = useState(readSearchFromUrl)
   const [mcmHashtags, setMcmHashtags] = useState<PostsPage['mcmHashtags']>([])
   const hashtagCounts = mcmHashtags.map(({ postCount }) => postCount)
   const [loadedPage, setLoadedPage] = useState<PageLoadState>({
     page: 0,
     hashtag: null,
+    search: '',
     posts: [],
     totalPages: 0,
     failure: null,
   })
-  const isLoading = loadedPage.page !== page || loadedPage.hashtag !== selectedHashtag
+  const isLoading =
+    loadedPage.page !== page ||
+    loadedPage.hashtag !== selectedHashtag ||
+    loadedPage.search !== selectedSearch
   const failure = isLoading ? null : loadedPage.failure
   const posts = isLoading ? [] : loadedPage.posts
   const totalPages = isLoading ? 0 : loadedPage.totalPages
@@ -101,6 +112,9 @@ function App() {
     const updatePageFromHistory = () => {
       setPage(readPageFromUrl())
       setSelectedHashtag(readHashtagFromUrl())
+      const search = readSearchFromUrl()
+      setSelectedSearch(search)
+      setSearchText(search)
     }
     window.addEventListener('popstate', updatePageFromHistory)
     return () => window.removeEventListener('popstate', updatePageFromHistory)
@@ -113,6 +127,7 @@ function App() {
       try {
         const query = new URLSearchParams({ page: String(page) })
         if (selectedHashtag) query.set('hashtag', selectedHashtag)
+        if (selectedSearch) query.set('search', selectedSearch)
         const response = await fetch(`/api/instagram/posts?${query}`)
         if (!response.ok) throw new Error(await readFailure(response))
         const result = (await response.json()) as PostsPage
@@ -131,6 +146,7 @@ function App() {
         setLoadedPage({
           page,
           hashtag: selectedHashtag,
+          search: selectedSearch,
           posts: result.posts,
           totalPages: result.totalPages,
           failure: null,
@@ -142,6 +158,7 @@ function App() {
           ...current,
           page,
           hashtag: selectedHashtag,
+          search: selectedSearch,
           posts: [],
           failure: error instanceof Error ? error.message : 'Error desconocido',
         }))
@@ -153,7 +170,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [page, selectedHashtag])
+  }, [page, selectedHashtag, selectedSearch])
 
   function navigateToPage(event: MouseEvent<HTMLAnchorElement>, targetPage: number) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -175,10 +192,23 @@ function App() {
     window.scrollTo(0, 0)
   }
 
+  function submitSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const search = searchText.trim()
+    const url = new URL(window.location.href)
+    url.searchParams.set('page', '1')
+    if (search) url.searchParams.set('search', search)
+    else url.searchParams.delete('search')
+    window.history.pushState(null, '', url)
+    setPage(1)
+    setSelectedSearch(search)
+    setSearchText(search)
+    window.scrollTo(0, 0)
+  }
+
   return (
     <div className="page-layout">
       <aside className="hashtag-sidebar" aria-label="Filtros de hashtags">
-        <h2>Hashtags MCM</h2>
         <ul className="hashtag-list">
           <li>
             <button
@@ -205,12 +235,19 @@ function App() {
         </ul>
       </aside>
       <main className="posts-content">
-        <h1>MCM</h1>
-        {selectedHashtag && (
-          <p className="active-filter">
-            Filtro: {selectedHashtag.slice(1, -4).toUpperCase()}
-          </p>
-        )}
+        <form className="caption-search" role="search" onSubmit={submitSearch}>
+          <label className="visually-hidden" htmlFor="caption-search-input">
+            Busca lo que te interesa...
+          </label>
+          <input
+            id="caption-search-input"
+            type="search"
+            value={searchText}
+            onChange={(event) => setSearchText(event.target.value)}
+            placeholder="Busca lo que te interesa..."
+          />
+          <button type="submit">Buscar</button>
+        </form>
         {isLoading && <p role="status">Cargando publicaciones de la página {page}...</p>}
         {failure && <p role="alert">No se pudieron cargar las publicaciones: {failure}</p>}
         <ul className="posts-list">
@@ -267,7 +304,7 @@ function App() {
                 ) : (
                   <li key={pageNumber}>
                     <a
-                      href={`?page=${pageNumber}${selectedHashtag ? `&hashtag=${encodeURIComponent(selectedHashtag)}` : ''}`}
+                      href={`?page=${pageNumber}${selectedHashtag ? `&hashtag=${encodeURIComponent(selectedHashtag)}` : ''}${selectedSearch ? `&search=${encodeURIComponent(selectedSearch)}` : ''}`}
                       aria-current={pageNumber === page ? 'page' : undefined}
                       onClick={(event) => navigateToPage(event, pageNumber)}
                     >

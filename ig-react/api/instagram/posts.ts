@@ -7,7 +7,12 @@ export async function GET(request: Request) {
   const query = parsePostsQuery(url)
   if ('error' in query) return Response.json({ message: query.error }, { status: 400 })
   try {
-    const posts = await getStoredInstagramPosts(query.page, getPostsPerPage(), query.hashtag)
+    const posts = await getStoredInstagramPosts(
+      query.page,
+      getPostsPerPage(),
+      query.hashtag,
+      query.search,
+    )
     return Response.json(posts, { headers: { 'Cache-Control': 'no-store' } })
   } catch (error) {
     console.error('Failed to read Instagram posts from PostgreSQL:', error)

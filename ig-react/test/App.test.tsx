@@ -96,6 +96,45 @@ it('shows page links and loads the selected page', async () => {
   expect(screen.getByRole('link', { name: '2' })).toHaveAttribute('aria-current', 'page')
 })
 
+it('filters captions using the search form without showing a filter label', async () => {
+  vi.stubGlobal('scrollTo', vi.fn())
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    const url = new URL(String(input), window.location.origin)
+    const search = url.searchParams.get('search')
+    return Promise.resolve(
+      Response.json({
+        posts: search
+          ? [
+              {
+                id: '1',
+                caption: 'Festival de música',
+                timestamp: '2024-03-05T12:00:00+0000',
+                eventDate: null,
+                likeCount: null,
+                photoUrls: [],
+                hashtags: [],
+              },
+            ]
+          : [],
+        page: 1,
+        totalPages: search ? 1 : 0,
+        mcmHashtags: [],
+      }),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  render(<App />)
+
+  const searchInput = screen.getByRole('searchbox', { name: 'Busca lo que te interesa...' })
+  fireEvent.change(searchInput, { target: { value: 'Festival' } })
+  fireEvent.submit(screen.getByRole('search'))
+
+  expect(await screen.findByText('Festival de música')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenLastCalledWith('/api/instagram/posts?page=1&search=Festival')
+  expect(screen.queryByText(/^Filtro:/)).not.toBeInTheDocument()
+})
+
 it('shows MCM hashtags with post counts and filters posts when selected', async () => {
   const mcmHashtags = [
     { hashtag: '#cultura_mcm', postCount: 30 },

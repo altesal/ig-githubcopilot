@@ -33,7 +33,7 @@ createServer((request, response) => {
       .end(JSON.stringify({ message: query.error }))
     return
   }
-  getStoredInstagramPosts(query.page, postsPerPage, query.hashtag)
+  getStoredInstagramPosts(query.page, postsPerPage, query.hashtag, query.search)
     .then((postsPage) => {
       response
         .writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' })

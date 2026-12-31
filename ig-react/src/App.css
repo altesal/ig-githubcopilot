@@ -38,11 +38,6 @@
   text-align: left;
 }
 
-.hashtag-sidebar h2 {
-  margin-bottom: 12px;
-  font-size: 18px;
-}
-
 .hashtag-list {
   display: flex;
   flex-wrap: wrap;
@@ -100,6 +95,11 @@
   font-size: inherit;
 }
 
+.hashtag-filter[aria-pressed='true'] {
+  color: #424242;
+  font-weight: 700;
+}
+
 .hashtag-filter:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
@@ -108,6 +108,52 @@
 .posts-content {
   min-width: 0;
   padding-inline: 24px;
+}
+
+.caption-search {
+  display: flex;
+  gap: 8px;
+  width: min(100%, 640px);
+  margin: 24px auto;
+}
+
+.caption-search input {
+  flex: 1 1 20rem;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+}
+
+.caption-search button {
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--accent-bg);
+  color: var(--text-h);
+  font: inherit;
+  cursor: pointer;
+}
+
+.caption-search input:focus-visible,
+.caption-search button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .posts-list {
@@ -131,10 +177,6 @@
   width: 1em;
   height: 1em;
   fill: currentColor;
-}
-
-.active-filter {
-  margin-bottom: 12px;
 }
 
 .post-photos {

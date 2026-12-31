@@ -1,4 +1,6 @@
-export type PostsQuery = { page: number; hashtag?: string }
+const MAX_SEARCH_LENGTH = 200
+
+export type PostsQuery = { page: number; hashtag?: string; search?: string }
 
 export type PostsQueryResult = PostsQuery | { error: string }
 
@@ -13,5 +15,10 @@ export function parsePostsQuery(url: URL): PostsQueryResult {
     return { error: 'El parámetro hashtag debe terminar en _mcm' }
   }
 
-  return { page, hashtag }
+  const search = url.searchParams.get('search')?.trim() ?? ''
+  if (search.length > MAX_SEARCH_LENGTH) {
+    return { error: `El parámetro search no puede superar ${MAX_SEARCH_LENGTH} caracteres` }
+  }
+
+  return { page, hashtag, search: search || undefined }
 }
