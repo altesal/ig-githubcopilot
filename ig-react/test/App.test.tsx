@@ -7,6 +7,7 @@ afterEach(() => {
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
   window.history.replaceState(null, '', '/')
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 })
 })
 
 function stubPostsResponse(
@@ -168,6 +169,28 @@ it('does not show the result label when the API response has no numeric total', 
 
   expect(await screen.findByText('Post sin total')).toBeInTheDocument()
   expect(screen.queryByText(/posts? encontrados/)).not.toBeInTheDocument()
+})
+
+it('does not send the hashtag parameter to the API on mobile', async () => {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
+  window.history.replaceState(null, '', '/?hashtag=%23cultura_mcm')
+  const fetchMock = vi.fn(() =>
+    Promise.resolve(
+      Response.json({
+        posts: [],
+        page: 1,
+        totalPages: 0,
+        totalPosts: 0,
+        mcmHashtags: [],
+      }),
+    ),
+  )
+  vi.stubGlobal('fetch', fetchMock)
+
+  render(<App />)
+
+  expect(await screen.findByText('0 Posts encontrados')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenCalledWith('/api/instagram/posts?page=1')
 })
 
 it('shows MCM hashtags with post counts and filters posts when selected', async () => {

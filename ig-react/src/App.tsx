@@ -92,6 +92,7 @@ function App() {
   const [selectedHashtag, setSelectedHashtag] = useState(readHashtagFromUrl)
   const [selectedSearch, setSelectedSearch] = useState(readSearchFromUrl)
   const [searchText, setSearchText] = useState(readSearchFromUrl)
+  const [isMobile, setIsMobile] = useState(() => window.innerWidth <= 720)
   const [mcmHashtags, setMcmHashtags] = useState<PostsPage['mcmHashtags']>([])
   const hashtagCounts = mcmHashtags.map(({ postCount }) => postCount)
   const [loadedPage, setLoadedPage] = useState<PageLoadState>({
@@ -131,12 +132,18 @@ function App() {
   }, [])
 
   useEffect(() => {
+    const updateViewport = () => setIsMobile(window.innerWidth <= 720)
+    window.addEventListener('resize', updateViewport)
+    return () => window.removeEventListener('resize', updateViewport)
+  }, [])
+
+  useEffect(() => {
     let cancelled = false
 
     async function loadPage() {
       try {
         const query = new URLSearchParams({ page: String(page) })
-        if (selectedHashtag) query.set('hashtag', selectedHashtag)
+        if (selectedHashtag && !isMobile) query.set('hashtag', selectedHashtag)
         if (selectedSearch) query.set('search', selectedSearch)
         const response = await fetch(`/api/instagram/posts?${query}`)
         if (!response.ok) throw new Error(await readFailure(response))
@@ -182,7 +189,7 @@ function App() {
     return () => {
       cancelled = true
     }
-  }, [page, selectedHashtag, selectedSearch])
+  }, [page, selectedHashtag, selectedSearch, isMobile])
 
   function navigateToPage(event: MouseEvent<HTMLAnchorElement>, targetPage: number) {
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
@@ -249,7 +256,9 @@ function App() {
       <main className="posts-content">
         <form className="caption-search" role="search" onSubmit={submitSearch}>
           {(totalPosts !== null || selectedHashtag) && (
-            <div className="search-result-info">
+            <div
+              className={`search-result-info${totalPosts === null ? ' search-result-info--filter-only' : ''}`}
+            >
               {totalPosts !== null && (
                 <output className="search-result-count" aria-live="polite" aria-atomic="true">
                   {totalPosts} {totalPosts === 1 ? 'post encontrado' : 'Posts encontrados'}
