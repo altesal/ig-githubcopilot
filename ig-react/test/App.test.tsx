@@ -18,30 +18,43 @@ function stubPostsResponse(
     vi.fn(() =>
       Promise.resolve(
         Response.json({
-          posts: posts.map((post) => ({ ...post, likeCount: null, photoUrls: [], hashtags: [] })),
+          posts: posts.map((post) => ({
+            ...post,
+            eventDate: null,
+            likeCount: null,
+            photoUrls: [],
+            hashtags: [],
+          })),
           page: 1,
           totalPages,
+          totalPosts: posts.length,
           hasNextPage: totalPages > 1,
+          mcmHashtags: [],
         }),
       ),
     ),
   )
 }
 
-it('shows the date and the first 256 characters of each post', async () => {
-  const longCaption = 'a'.repeat(256) + 'b'.repeat(50)
+it('shows full captions without date strings or edge hashtags', async () => {
+  const longCaption = 'a'.repeat(300)
   stubPostsResponse([
-    { id: '1', caption: 'Primer post', timestamp: '2024-03-05T12:00:00+0000' },
+    {
+      id: '1',
+      caption: '20240305 #inicio_mcm Texto #barcelona_mcm en Barcelona #final_mcm',
+      timestamp: '2024-03-05T12:00:00+0000',
+    },
     { id: '2', caption: longCaption, timestamp: '2024-03-04T12:00:00+0000' },
   ])
 
   render(<App />)
 
-  expect(await screen.findByText('Primer post')).toBeInTheDocument()
-  expect(screen.getByText('5/3/2024')).toBeInTheDocument()
-  expect(screen.getByText('4/3/2024')).toBeInTheDocument()
-  expect(screen.getByText('a'.repeat(256) + '…')).toBeInTheDocument()
-  expect(screen.queryByText(/b/)).not.toBeInTheDocument()
+  expect(await screen.findByText('Texto #barcelona_mcm en Barcelona')).toBeInTheDocument()
+  expect(screen.getByText(longCaption)).toBeInTheDocument()
+  expect(screen.queryByText(/20240305/)).not.toBeInTheDocument()
+  expect(screen.queryByText(/#inicio_mcm|#final_mcm/)).not.toBeInTheDocument()
+  expect(screen.queryByText('5/3/2024')).not.toBeInTheDocument()
+  expect(screen.queryByText('4/3/2024')).not.toBeInTheDocument()
   expect(screen.queryByText(/Cargando publicaciones/)).not.toBeInTheDocument()
 })
 
@@ -61,6 +74,8 @@ it('shows page links and loads the selected page', async () => {
         posts: [post],
         page: Number(requestedPage),
         totalPages: 20,
+        totalPosts: 1,
+        mcmHashtags: [],
       }),
     )
   })
@@ -83,7 +98,141 @@ it('shows page links and loads the selected page', async () => {
   expect(screen.getByRole('link', { name: '2' })).toHaveAttribute('aria-current', 'page')
 })
 
-it('shows the saved likes, hashtags, and photos', async () => {
+it('filters captions using the search form without showing a filter label', async () => {
+  vi.stubGlobal('scrollTo', vi.fn())
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    const url = new URL(String(input), window.location.origin)
+    const search = url.searchParams.get('search')
+    return Promise.resolve(
+      Response.json({
+        posts: search
+          ? [
+              {
+                id: '1',
+                caption: 'Festival de música',
+                timestamp: '2024-03-05T12:00:00+0000',
+                eventDate: null,
+                likeCount: null,
+                photoUrls: [],
+                hashtags: [],
+              },
+            ]
+          : [],
+        page: 1,
+        totalPages: search ? 1 : 0,
+        totalPosts: search ? 1 : 0,
+        mcmHashtags: [],
+      }),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  render(<App />)
+
+  const searchInput = screen.getByRole('searchbox', { name: 'Busca lo que te interesa...' })
+  fireEvent.change(searchInput, { target: { value: 'Festival' } })
+  fireEvent.submit(screen.getByRole('search'))
+
+  expect(await screen.findByText('Festival de música')).toBeInTheDocument()
+  expect(screen.getByText('1 post encontrado')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenLastCalledWith('/api/instagram/posts?page=1&search=Festival')
+  expect(screen.queryByText(/^Filtro:/)).not.toBeInTheDocument()
+})
+
+it('does not show the result label when the API response has no numeric total', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve(
+        Response.json({
+          posts: [
+            {
+              id: '1',
+              caption: 'Post sin total',
+              timestamp: '2024-03-05T12:00:00+0000',
+              eventDate: null,
+              likeCount: null,
+              photoUrls: [],
+              hashtags: [],
+            },
+          ],
+          page: 1,
+          totalPages: 1,
+          mcmHashtags: [],
+        }),
+      ),
+    ),
+  )
+
+  render(<App />)
+
+  expect(await screen.findByText('Post sin total')).toBeInTheDocument()
+  expect(screen.queryByText(/posts? encontrados/)).not.toBeInTheDocument()
+})
+
+it('shows MCM hashtags with post counts and filters posts when selected', async () => {
+  const mcmHashtags = [
+    { hashtag: '#cultura_mcm', postCount: 30 },
+    { hashtag: '#museo_mcm', postCount: 1 },
+    { hashtag: '#barcelona_mcm', postCount: 5 },
+    { hashtag: '#festa_mcm', postCount: 10 },
+    { hashtag: '#teatre_mcm', postCount: 20 },
+  ]
+  const scrollTo = vi.fn()
+  vi.stubGlobal('scrollTo', scrollTo)
+  const fetchMock = vi.fn((input: RequestInfo | URL) => {
+    const url = new URL(String(input), window.location.origin)
+    const hashtag = url.searchParams.get('hashtag')
+    return Promise.resolve(
+      Response.json({
+        posts: hashtag
+          ? [
+              {
+                id: '1',
+                caption: 'Post de cultura',
+                timestamp: '2024-03-05T12:00:00+0000',
+                eventDate: null,
+                likeCount: null,
+                photoUrls: [],
+                hashtags: ['#cultura_mcm'],
+              },
+            ]
+          : [],
+        page: 1,
+        totalPages: hashtag ? 1 : 0,
+        totalPosts: hashtag ? 1 : 0,
+        hasNextPage: false,
+        mcmHashtags,
+      }),
+    )
+  })
+  vi.stubGlobal('fetch', fetchMock)
+
+  render(<App />)
+
+  const cultureFilter = await screen.findByRole('button', { name: 'CULTURA (30)' })
+  expect(screen.getByRole('button', { name: 'MUSEO (1)' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'BARCELONA (5)' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'FESTA (10)' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'TEATRE (20)' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: '#cultura_mcm' })).not.toBeInTheDocument()
+  expect(cultureFilter).toHaveClass('hashtag-size-5')
+  expect(screen.getByRole('button', { name: 'MUSEO (1)' })).toHaveClass('hashtag-size-1')
+  expect(screen.getByRole('button', { name: 'BARCELONA (5)' })).toHaveClass('hashtag-size-2')
+  expect(screen.getByRole('button', { name: 'FESTA (10)' })).toHaveClass('hashtag-size-3')
+  expect(screen.getByRole('button', { name: 'TEATRE (20)' })).toHaveClass('hashtag-size-4')
+
+  fireEvent.click(cultureFilter)
+
+  expect(await screen.findByText('Post de cultura')).toBeInTheDocument()
+  expect(screen.getByText('1 post encontrado')).toBeInTheDocument()
+  expect(screen.getByText('Filtro: CULTURA')).toBeInTheDocument()
+  expect(fetchMock).toHaveBeenLastCalledWith('/api/instagram/posts?page=1&hashtag=%23cultura_mcm')
+  expect(cultureFilter).toHaveAttribute('aria-pressed', 'true')
+  expect(scrollTo).toHaveBeenCalledWith(0, 0)
+})
+
+it('shows the heart before the caption, hides hashtags, and displays photos', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(() =>
@@ -94,6 +243,7 @@ it('shows the saved likes, hashtags, and photos', async () => {
               id: '1',
               caption: 'Post con foto',
               timestamp: '2024-03-05T12:00:00+0000',
+              eventDate: '2024-03-06',
               likeCount: 17,
               photoUrls: ['https://example.com/photo.jpg'],
               hashtags: ['#arte', '#cultura'],
@@ -101,6 +251,8 @@ it('shows the saved likes, hashtags, and photos', async () => {
           ],
           page: 1,
           totalPages: 1,
+          totalPosts: 1,
+          mcmHashtags: [],
         }),
       ),
     ),
@@ -108,12 +260,17 @@ it('shows the saved likes, hashtags, and photos', async () => {
 
   render(<App />)
 
-  expect(await screen.findByText('Me gusta: 17')).toBeInTheDocument()
-  expect(screen.getByText('#arte #cultura')).toBeInTheDocument()
+  const heart = await screen.findByRole('img', { name: 'Me gusta: 17' })
+  expect(heart).toBeInTheDocument()
+  expect(heart.parentElement).toHaveClass('post-caption')
+  expect(heart.parentElement).toHaveTextContent('17 06/03/2024 Post con foto')
+  expect(screen.queryByText('#arte #cultura')).not.toBeInTheDocument()
   expect(screen.getByRole('img', { name: 'Foto 1 del post de Instagram' })).toHaveAttribute(
     'src',
     'https://example.com/photo.jpg',
   )
+  expect(screen.getByRole('img', { name: 'Foto 1 del post de Instagram' }).parentElement?.parentElement)
+    .toHaveClass('post-photos')
 })
 
 it('shows the reason of the failure when the posts cannot be loaded', async () => {

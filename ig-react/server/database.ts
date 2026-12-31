@@ -6,6 +6,7 @@ interface StoredPostRow {
   id: string
   caption: string
   timestamp: string | Date
+  eventdate: string | Date | null
   like_count: number | null
   photo_urls: unknown
   hashtags: unknown
@@ -15,9 +16,29 @@ interface CountRow {
   total_count: number
 }
 
+interface HashtagRow {
+  hashtag: string
+  post_count: number
+}
+
+interface McmHashtag {
+  hashtag: string
+  postCount: number
+}
+
 interface CaptionRow {
   id: string
   caption: string
+}
+
+interface StoredPost extends Post {
+  eventDate: string | null
+}
+
+interface StoredPostsPage extends Omit<PostsPage, 'posts'> {
+  posts: StoredPost[]
+  totalPosts: number
+  mcmHashtags: McmHashtag[]
 }
 
 type NeonSql = ReturnType<typeof neon>
@@ -93,21 +114,32 @@ function readStringArray(value: unknown, column: string): string[] {
   return value
 }
 
-function toPost(row: StoredPostRow): Post {
+function toPost(row: StoredPostRow): StoredPost {
   const timestamp = row.timestamp instanceof Date ? row.timestamp : new Date(row.timestamp)
   if (Number.isNaN(timestamp.getTime())) throw new Error('Invalid post timestamp returned from PostgreSQL')
+  const eventDate =
+    row.eventdate instanceof Date ? row.eventdate.toISOString().slice(0, 10) : row.eventdate
+  if (eventDate !== null && !/^\d{4}-\d{2}-\d{2}$/u.test(eventDate)) {
+    throw new Error('Invalid event date returned from PostgreSQL')
+  }
 
   return {
     id: row.id,
     caption: row.caption,
     timestamp: timestamp.toISOString(),
+    eventDate,
     likeCount: row.like_count,
     photoUrls: readStringArray(row.photo_urls, 'photo_urls'),
     hashtags: readStringArray(row.hashtags, 'hashtags'),
   }
 }
 
-export async function getStoredInstagramPosts(page: number, postsPerPage: number): Promise<PostsPage> {
+export async function getStoredInstagramPosts(
+  page: number,
+  postsPerPage: number,
+  hashtag?: string,
+  search?: string,
+): Promise<StoredPostsPage> {
   if (!Number.isSafeInteger(page) || page < 1) throw new Error('Page must be a positive integer')
   if (!Number.isSafeInteger(postsPerPage) || postsPerPage < 1) {
     throw new Error('Posts per page must be a positive integer')
@@ -116,30 +148,56 @@ export async function getStoredInstagramPosts(page: number, postsPerPage: number
   await ensureSchema()
   const sql = getSqlClient()
   const offset = (page - 1) * postsPerPage
-  const [countRows, rows] = await sql.transaction([
-    sql`SELECT count(*)::int AS total_count FROM instagram_posts`,
+  const hashtagFilter = JSON.stringify(hashtag === undefined ? [] : [hashtag])
+  const captionSearch = search ?? ''
+  const [countRows, rows, hashtagRows] = await sql.transaction([
+    sql`
+      SELECT count(*)::int AS total_count
+      FROM instagram_posts
+      WHERE hashtags @> ${hashtagFilter}::jsonb
+        AND strpos(lower(caption), lower(${captionSearch})) > 0
+    `,
     sql`
       SELECT
         instagram_post_id AS id,
         caption,
         posted_at AS timestamp,
+        eventdate,
         like_count,
         photo_urls,
         hashtags
       FROM instagram_posts
-      ORDER BY posted_at DESC, instagram_post_id
+      WHERE hashtags @> ${hashtagFilter}::jsonb
+        AND strpos(lower(caption), lower(${captionSearch})) > 0
+      ORDER BY eventdate DESC NULLS LAST, posted_at DESC, instagram_post_id
       LIMIT ${postsPerPage}
       OFFSET ${offset}
+    `,
+    sql`
+      SELECT
+        tag.value AS hashtag,
+        count(DISTINCT posts.instagram_post_id)::int AS post_count
+      FROM instagram_posts AS posts
+      CROSS JOIN LATERAL jsonb_array_elements_text(posts.hashtags) AS tag(value)
+      WHERE RIGHT(LOWER(tag.value), 4) = '_mcm'
+      GROUP BY tag.value
+      ORDER BY hashtag
     `,
   ], { isolationLevel: 'RepeatableRead', readOnly: true })
   const totalPosts = (countRows as CountRow[])[0]?.total_count ?? 0
   const posts = (rows as StoredPostRow[]).map(toPost)
+  const mcmHashtags = (hashtagRows as HashtagRow[]).map(({ hashtag, post_count }) => ({
+    hashtag,
+    postCount: post_count,
+  }))
 
   return {
     posts,
+    totalPosts,
     page,
     totalPages: Math.ceil(totalPosts / postsPerPage),
     hasNextPage: page < Math.ceil(totalPosts / postsPerPage),
+    mcmHashtags,
   }
 }
 
