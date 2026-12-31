@@ -87,6 +87,59 @@ async function readFailure(response: Response) {
   return body?.message ?? `HTTP ${response.status}`
 }
 
+function PostPhotos({ photoUrls }: { photoUrls: string[] }) {
+  const [activePhotoIndex, setActivePhotoIndex] = useState(0)
+
+  function showPreviousPhoto() {
+    setActivePhotoIndex((current) => (current - 1 + photoUrls.length) % photoUrls.length)
+  }
+
+  function showNextPhoto() {
+    setActivePhotoIndex((current) => (current + 1) % photoUrls.length)
+  }
+
+  return (
+    <div className="post-photos">
+      <div className="post-photo-viewport">
+        <div
+          className="post-photo-track"
+          style={{ transform: `translateX(-${activePhotoIndex * 100}%)` }}
+        >
+          {photoUrls.map((photoUrl, index) => (
+            <a href={photoUrl} key={photoUrl} target="_blank" rel="noreferrer">
+              <img
+                className="post-photo"
+                src={photoUrl}
+                alt={`Foto ${index + 1} del post de Instagram`}
+              />
+            </a>
+          ))}
+        </div>
+      </div>
+      {photoUrls.length > 1 && (
+        <>
+          <button
+            className="post-photo-arrow post-photo-arrow--previous"
+            type="button"
+            aria-label="Foto anterior"
+            onClick={showPreviousPhoto}
+          >
+            ‹
+          </button>
+          <button
+            className="post-photo-arrow post-photo-arrow--next"
+            type="button"
+            aria-label="Foto siguiente"
+            onClick={showNextPhoto}
+          >
+            ›
+          </button>
+        </>
+      )}
+    </div>
+  )
+}
+
 function App() {
   const [page, setPage] = useState(readPageFromUrl)
   const [selectedHashtag, setSelectedHashtag] = useState(readHashtagFromUrl)
@@ -288,43 +341,33 @@ function App() {
         <ul className="posts-list">
           {posts.map((post) => (
             <li key={post.id}>
-              <p className="post-caption">
-                {post.likeCount !== null && (
-                  <>
-                    <span
-                      className="like-count"
-                      role="img"
-                      aria-label={`Me gusta: ${post.likeCount}`}
-                    >
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.51L12 21.35Z" />
-                      </svg>
-                      {post.likeCount}
-                    </span>
-                  </>
-                )}
-                {post.eventDate && (
-                  <>
-                    {(post.likeCount !== null || post.caption) && ' '}
-                    <time dateTime={post.eventDate}>{formatEventDate(post.eventDate)}</time>
-                  </>
-                )}
-                {post.eventDate && post.caption && ' '}
-                {formatCaption(post.caption)}
-              </p>
-              {post.photoUrls.length > 0 && (
-                <div className="post-photos">
-                  {post.photoUrls.map((photoUrl, index) => (
-                    <a href={photoUrl} key={photoUrl} target="_blank" rel="noreferrer">
-                      <img
-                        className="post-photo"
-                        src={photoUrl}
-                        alt={`Foto ${index + 1} del post de Instagram`}
-                      />
-                    </a>
-                  ))}
-                </div>
-              )}
+              <div className="post-details">
+                {post.photoUrls.length > 0 && <PostPhotos photoUrls={post.photoUrls} />}
+                <p className="post-caption">
+                  {post.likeCount !== null && (
+                    <>
+                      <span
+                        className="like-count"
+                        role="img"
+                        aria-label={`Me gusta: ${post.likeCount}`}
+                      >
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          <path d="M12 21.35 10.55 20C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09A6 6 0 0 1 16.5 3C19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.51L12 21.35Z" />
+                        </svg>
+                        {post.likeCount}
+                      </span>
+                    </>
+                  )}
+                  {post.eventDate && (
+                    <>
+                      {(post.likeCount !== null || post.caption) && ' '}
+                      <time dateTime={post.eventDate}>{formatEventDate(post.eventDate)}</time>
+                    </>
+                  )}
+                  {post.eventDate && post.caption && ' '}
+                  {formatCaption(post.caption)}
+                </p>
+              </div>
             </li>
           ))}
         </ul>

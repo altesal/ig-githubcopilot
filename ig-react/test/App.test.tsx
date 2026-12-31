@@ -255,7 +255,7 @@ it('shows MCM hashtags with post counts and filters posts when selected', async 
   expect(scrollTo).toHaveBeenCalledWith(0, 0)
 })
 
-it('shows the heart before the caption, hides hashtags, and displays photos', async () => {
+it('shows photos before the heart, date, and caption, and hides hashtags', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(() =>
@@ -288,12 +288,55 @@ it('shows the heart before the caption, hides hashtags, and displays photos', as
   expect(heart.parentElement).toHaveClass('post-caption')
   expect(heart.parentElement).toHaveTextContent('17 06/03/2024 Post con foto')
   expect(screen.queryByText('#arte #cultura')).not.toBeInTheDocument()
-  expect(screen.getByRole('img', { name: 'Foto 1 del post de Instagram' })).toHaveAttribute(
-    'src',
-    'https://example.com/photo.jpg',
+  const photo = screen.getByRole('img', { name: 'Foto 1 del post de Instagram' })
+  expect(photo).toHaveAttribute('src', 'https://example.com/photo.jpg')
+  const photos = photo.closest('.post-photos')
+  expect(photos).toBeInTheDocument()
+  expect(photos?.compareDocumentPosition(heart)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+})
+
+it('navigates between photos with desktop arrows', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve(
+        Response.json({
+          posts: [
+            {
+              id: '1',
+              caption: 'Carrusel',
+              timestamp: '2024-03-05T12:00:00+0000',
+              eventDate: null,
+              likeCount: null,
+              photoUrls: [
+                'https://example.com/one.jpg',
+                'https://example.com/two.jpg',
+              ],
+              hashtags: [],
+            },
+          ],
+          page: 1,
+          totalPages: 1,
+          totalPosts: 1,
+          mcmHashtags: [],
+        }),
+      ),
+    ),
   )
-  expect(screen.getByRole('img', { name: 'Foto 1 del post de Instagram' }).parentElement?.parentElement)
-    .toHaveClass('post-photos')
+
+  render(<App />)
+
+  await screen.findByRole('img', { name: 'Foto 1 del post de Instagram' })
+  const track = screen.getByRole('img', { name: 'Foto 1 del post de Instagram' }).closest('.post-photo-track')
+  expect(track).toHaveStyle({ transform: 'translateX(-0%)' })
+
+  fireEvent.click(screen.getByRole('button', { name: 'Foto siguiente' }))
+
+  expect(track).toHaveStyle({ transform: 'translateX(-100%)' })
+  expect(screen.getByRole('img', { name: 'Foto 2 del post de Instagram' })).toHaveAttribute(
+    'src',
+    'https://example.com/two.jpg',
+  )
 })
 
 it('shows the reason of the failure when the posts cannot be loaded', async () => {
