@@ -44,29 +44,60 @@
 }
 
 .hashtag-list {
-  display: grid;
-  gap: 4px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: flex-start;
+  column-gap: 8px;
+  row-gap: 4px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 .hashtag-filter {
-  width: 100%;
-  padding: 8px 10px;
+  display: inline-flex;
+  width: auto;
+  box-sizing: border-box;
+  padding: 1px 2px;
   border: 0;
   border-radius: 4px;
   background: transparent;
   color: var(--text);
   font: inherit;
   text-align: left;
+  white-space: nowrap;
   cursor: pointer;
 }
 
 .hashtag-filter:hover,
 .hashtag-filter[aria-pressed='true'] {
   background: var(--accent-bg);
-  color: var(--text-h);
+}
+
+.hashtag-size-1 {
+  color: #625a69;
+  font-size: 12px;
+}
+
+.hashtag-size-2 {
+  color: #3f6172;
+  font-size: 13px;
+}
+
+.hashtag-size-3 {
+  color: #49664e;
+  font-size: 14px;
+}
+
+.hashtag-size-4 {
+  color: #755c38;
+  font-size: 16px;
+}
+
+.hashtag-size-5 {
+  color: #6d4e78;
+  font-size: inherit;
 }
 
 .hashtag-filter:focus-visible {
@@ -145,20 +176,6 @@
     padding: 16px;
     border-right: 0;
     border-bottom: 1px solid var(--border);
-  }
-
-  .hashtag-list {
-    display: flex;
-    overflow-x: auto;
-  }
-
-  .hashtag-list li {
-    flex: 0 0 auto;
-  }
-
-  .hashtag-filter {
-    width: auto;
-    white-space: nowrap;
   }
 
   .posts-content {

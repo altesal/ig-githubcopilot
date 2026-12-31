@@ -42,6 +42,16 @@ function formatEventDate(eventDate: string) {
   return `${day}/${month}/${year}`
 }
 
+function getHashtagSizeClass(postCount: number, postCounts: number[]) {
+  const distinctCounts = [...new Set(postCounts)].sort((first, second) => first - second)
+  const countIndex = distinctCounts.indexOf(postCount)
+  const sizeTier =
+    distinctCounts.length < 2
+      ? 5
+      : Math.round((countIndex / (distinctCounts.length - 1)) * 4) + 1
+  return `hashtag-size-${sizeTier}`
+}
+
 function readPageFromUrl() {
   const page = Number(new URLSearchParams(window.location.search).get('page') ?? '1')
   return Number.isSafeInteger(page) && page > 0 ? page : 1
@@ -74,6 +84,7 @@ function App() {
   const [page, setPage] = useState(readPageFromUrl)
   const [selectedHashtag, setSelectedHashtag] = useState(readHashtagFromUrl)
   const [mcmHashtags, setMcmHashtags] = useState<PostsPage['mcmHashtags']>([])
+  const hashtagCounts = mcmHashtags.map(({ postCount }) => postCount)
   const [loadedPage, setLoadedPage] = useState<PageLoadState>({
     page: 0,
     hashtag: null,
@@ -182,7 +193,7 @@ function App() {
           {mcmHashtags.map(({ hashtag, postCount }) => (
             <li key={hashtag}>
               <button
-                className="hashtag-filter"
+                className={`hashtag-filter ${getHashtagSizeClass(postCount, hashtagCounts)}`}
                 type="button"
                 aria-pressed={selectedHashtag === hashtag}
                 onClick={() => selectHashtag(hashtag)}

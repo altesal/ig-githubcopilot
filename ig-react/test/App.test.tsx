@@ -98,8 +98,11 @@ it('shows page links and loads the selected page', async () => {
 
 it('shows MCM hashtags with post counts and filters posts when selected', async () => {
   const mcmHashtags = [
-    { hashtag: '#cultura_mcm', postCount: 3 },
+    { hashtag: '#cultura_mcm', postCount: 30 },
     { hashtag: '#museo_mcm', postCount: 1 },
+    { hashtag: '#barcelona_mcm', postCount: 5 },
+    { hashtag: '#festa_mcm', postCount: 10 },
+    { hashtag: '#teatre_mcm', postCount: 20 },
   ]
   const scrollTo = vi.fn()
   vi.stubGlobal('scrollTo', scrollTo)
@@ -132,9 +135,17 @@ it('shows MCM hashtags with post counts and filters posts when selected', async 
 
   render(<App />)
 
-  const cultureFilter = await screen.findByRole('button', { name: 'CULTURA (3)' })
+  const cultureFilter = await screen.findByRole('button', { name: 'CULTURA (30)' })
   expect(screen.getByRole('button', { name: 'MUSEO (1)' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'BARCELONA (5)' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'FESTA (10)' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'TEATRE (20)' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '#cultura_mcm' })).not.toBeInTheDocument()
+  expect(cultureFilter).toHaveClass('hashtag-size-5')
+  expect(screen.getByRole('button', { name: 'MUSEO (1)' })).toHaveClass('hashtag-size-1')
+  expect(screen.getByRole('button', { name: 'BARCELONA (5)' })).toHaveClass('hashtag-size-2')
+  expect(screen.getByRole('button', { name: 'FESTA (10)' })).toHaveClass('hashtag-size-3')
+  expect(screen.getByRole('button', { name: 'TEATRE (20)' })).toHaveClass('hashtag-size-4')
 
   fireEvent.click(cultureFilter)
 
