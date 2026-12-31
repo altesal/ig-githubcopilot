@@ -37,6 +37,7 @@ interface StoredPost extends Post {
 
 interface StoredPostsPage extends Omit<PostsPage, 'posts'> {
   posts: StoredPost[]
+  totalPosts: number
   mcmHashtags: McmHashtag[]
 }
 
@@ -192,6 +193,7 @@ export async function getStoredInstagramPosts(
 
   return {
     posts,
+    totalPosts,
     page,
     totalPages: Math.ceil(totalPosts / postsPerPage),
     hasNextPage: page < Math.ceil(totalPosts / postsPerPage),

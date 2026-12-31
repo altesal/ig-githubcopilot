@@ -27,6 +27,7 @@ function stubPostsResponse(
           })),
           page: 1,
           totalPages,
+          totalPosts: posts.length,
           hasNextPage: totalPages > 1,
           mcmHashtags: [],
         }),
@@ -73,6 +74,7 @@ it('shows page links and loads the selected page', async () => {
         posts: [post],
         page: Number(requestedPage),
         totalPages: 20,
+        totalPosts: 1,
         mcmHashtags: [],
       }),
     )
@@ -118,6 +120,7 @@ it('filters captions using the search form without showing a filter label', asyn
           : [],
         page: 1,
         totalPages: search ? 1 : 0,
+        totalPosts: search ? 1 : 0,
         mcmHashtags: [],
       }),
     )
@@ -131,8 +134,40 @@ it('filters captions using the search form without showing a filter label', asyn
   fireEvent.submit(screen.getByRole('search'))
 
   expect(await screen.findByText('Festival de música')).toBeInTheDocument()
+  expect(screen.getByText('1 post encontrado')).toBeInTheDocument()
   expect(fetchMock).toHaveBeenLastCalledWith('/api/instagram/posts?page=1&search=Festival')
   expect(screen.queryByText(/^Filtro:/)).not.toBeInTheDocument()
+})
+
+it('does not show the result label when the API response has no numeric total', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() =>
+      Promise.resolve(
+        Response.json({
+          posts: [
+            {
+              id: '1',
+              caption: 'Post sin total',
+              timestamp: '2024-03-05T12:00:00+0000',
+              eventDate: null,
+              likeCount: null,
+              photoUrls: [],
+              hashtags: [],
+            },
+          ],
+          page: 1,
+          totalPages: 1,
+          mcmHashtags: [],
+        }),
+      ),
+    ),
+  )
+
+  render(<App />)
+
+  expect(await screen.findByText('Post sin total')).toBeInTheDocument()
+  expect(screen.queryByText(/posts? encontrados/)).not.toBeInTheDocument()
 })
 
 it('shows MCM hashtags with post counts and filters posts when selected', async () => {
@@ -165,6 +200,7 @@ it('shows MCM hashtags with post counts and filters posts when selected', async 
           : [],
         page: 1,
         totalPages: hashtag ? 1 : 0,
+        totalPosts: hashtag ? 1 : 0,
         hasNextPage: false,
         mcmHashtags,
       }),
@@ -189,6 +225,8 @@ it('shows MCM hashtags with post counts and filters posts when selected', async 
   fireEvent.click(cultureFilter)
 
   expect(await screen.findByText('Post de cultura')).toBeInTheDocument()
+  expect(screen.getByText('1 post encontrado')).toBeInTheDocument()
+  expect(screen.getByText('Filtro: CULTURA')).toBeInTheDocument()
   expect(fetchMock).toHaveBeenLastCalledWith('/api/instagram/posts?page=1&hashtag=%23cultura_mcm')
   expect(cultureFilter).toHaveAttribute('aria-pressed', 'true')
   expect(scrollTo).toHaveBeenCalledWith(0, 0)
@@ -213,6 +251,7 @@ it('shows the heart before the caption, hides hashtags, and displays photos', as
           ],
           page: 1,
           totalPages: 1,
+          totalPosts: 1,
           mcmHashtags: [],
         }),
       ),

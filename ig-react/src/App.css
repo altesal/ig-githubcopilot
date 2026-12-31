@@ -112,9 +112,30 @@
 
 .caption-search {
   display: flex;
+  align-items: center;
   gap: 8px;
   width: min(100%, 640px);
   margin: 24px auto;
+}
+
+.search-result-info {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  color: var(--text);
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.search-result-count {
+  font-weight: 700;
+}
+
+.active-hashtag-filter {
+  color: #424242;
+  font-weight: 700;
 }
 
 .caption-search input {
@@ -210,6 +231,18 @@
 }
 
 @media (max-width: 720px) {
+  .caption-search {
+    flex-wrap: wrap;
+  }
+
+  .search-result-info {
+    flex-basis: 100%;
+  }
+
+  .caption-search input {
+    flex: 1 1 auto;
+  }
+
   .page-layout {
     grid-template-columns: minmax(0, 1fr);
   }

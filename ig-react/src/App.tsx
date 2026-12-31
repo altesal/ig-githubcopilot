@@ -15,6 +15,7 @@ interface PostsPage {
   posts: Post[]
   page: number
   totalPages: number
+  totalPosts: number
   mcmHashtags: { hashtag: string; postCount: number }[]
 }
 
@@ -24,6 +25,7 @@ interface PageLoadState {
   search: string
   posts: Post[]
   totalPages: number
+  totalPosts: number
   failure: string | null
 }
 
@@ -98,6 +100,7 @@ function App() {
     search: '',
     posts: [],
     totalPages: 0,
+    totalPosts: 0,
     failure: null,
   })
   const isLoading =
@@ -107,6 +110,13 @@ function App() {
   const failure = isLoading ? null : loadedPage.failure
   const posts = isLoading ? [] : loadedPage.posts
   const totalPages = isLoading ? 0 : loadedPage.totalPages
+  const totalPosts =
+    !isLoading &&
+    !failure &&
+    Number.isSafeInteger(loadedPage.totalPosts) &&
+    loadedPage.totalPosts >= 0
+      ? loadedPage.totalPosts
+      : null
 
   useEffect(() => {
     const updatePageFromHistory = () => {
@@ -149,6 +159,7 @@ function App() {
           search: selectedSearch,
           posts: result.posts,
           totalPages: result.totalPages,
+          totalPosts: result.totalPosts,
           failure: null,
         })
       } catch (error: unknown) {
@@ -160,6 +171,7 @@ function App() {
           hashtag: selectedHashtag,
           search: selectedSearch,
           posts: [],
+          totalPosts: 0,
           failure: error instanceof Error ? error.message : 'Error desconocido',
         }))
       }
@@ -236,6 +248,20 @@ function App() {
       </aside>
       <main className="posts-content">
         <form className="caption-search" role="search" onSubmit={submitSearch}>
+          {(totalPosts !== null || selectedHashtag) && (
+            <div className="search-result-info">
+              {totalPosts !== null && (
+                <output className="search-result-count" aria-live="polite" aria-atomic="true">
+                  {totalPosts} {totalPosts === 1 ? 'post encontrado' : 'Posts encontrados'}
+                </output>
+              )}
+              {selectedHashtag && (
+                <span className="active-hashtag-filter">
+                  Filtro: {selectedHashtag.slice(1, -4).toUpperCase()}
+                </span>
+              )}
+            </div>
+          )}
           <label className="visually-hidden" htmlFor="caption-search-input">
             Busca lo que te interesa...
           </label>

@@ -85,6 +85,7 @@ it('filters stored posts by hashtag and returns all matching MCM hashtags', asyn
   const result = await getStoredInstagramPosts(1, 12, '#festival_mcm', 'Fiesta')
 
   expect(result.posts.map(({ id }) => id)).toEqual(['media-1'])
+  expect(result.totalPosts).toBe(1)
   expect(result.posts[0]?.eventDate).toBe('2024-03-06')
   expect(result.mcmHashtags).toEqual([
     { hashtag: '#festival_mcm', postCount: 4 },

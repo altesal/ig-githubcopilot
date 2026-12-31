@@ -26,6 +26,7 @@ it('returns the requested posts from PostgreSQL without calling Instagram', asyn
     ],
     page: 1,
     totalPages: 1,
+    totalPosts: 1,
     hasNextPage: false,
     mcmHashtags: [{ hashtag: '#cultura_mcm', postCount: 2 }],
   }
@@ -46,6 +47,7 @@ it('passes an MCM hashtag filter to the PostgreSQL query', async () => {
     posts: [],
     page: 1,
     totalPages: 0,
+    totalPosts: 0,
     hasNextPage: false,
     mcmHashtags: [{ hashtag: '#cultura_mcm', postCount: 2 }],
   })
@@ -64,6 +66,7 @@ it('passes caption search and hashtag filters to PostgreSQL together', async () 
     posts: [],
     page: 1,
     totalPages: 0,
+    totalPosts: 0,
     hasNextPage: false,
     mcmHashtags: [],
   })
