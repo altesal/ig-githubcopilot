@@ -255,7 +255,7 @@ it('shows MCM hashtags with post counts and filters posts when selected', async 
   expect(scrollTo).toHaveBeenCalledWith(0, 0)
 })
 
-it('shows the heart before the caption, hides hashtags, and displays photos', async () => {
+it('shows photos before the heart, date, and caption, and hides hashtags', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(() =>
@@ -288,12 +288,11 @@ it('shows the heart before the caption, hides hashtags, and displays photos', as
   expect(heart.parentElement).toHaveClass('post-caption')
   expect(heart.parentElement).toHaveTextContent('17 06/03/2024 Post con foto')
   expect(screen.queryByText('#arte #cultura')).not.toBeInTheDocument()
-  expect(screen.getByRole('img', { name: 'Foto 1 del post de Instagram' })).toHaveAttribute(
-    'src',
-    'https://example.com/photo.jpg',
-  )
-  expect(screen.getByRole('img', { name: 'Foto 1 del post de Instagram' }).parentElement?.parentElement)
-    .toHaveClass('post-photos')
+  const photo = screen.getByRole('img', { name: 'Foto 1 del post de Instagram' })
+  expect(photo).toHaveAttribute('src', 'https://example.com/photo.jpg')
+  const photos = photo.parentElement?.parentElement
+  expect(photos).toHaveClass('post-photos')
+  expect(photos?.compareDocumentPosition(heart)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
 })
 
 it('shows the reason of the failure when the posts cannot be loaded', async () => {
