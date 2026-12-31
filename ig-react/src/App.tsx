@@ -15,7 +15,7 @@ interface PostsPage {
   posts: Post[]
   page: number
   totalPages: number
-  mcmHashtags: string[]
+  mcmHashtags: { hashtag: string; postCount: number }[]
 }
 
 interface PageLoadState {
@@ -73,7 +73,7 @@ async function readFailure(response: Response) {
 function App() {
   const [page, setPage] = useState(readPageFromUrl)
   const [selectedHashtag, setSelectedHashtag] = useState(readHashtagFromUrl)
-  const [mcmHashtags, setMcmHashtags] = useState<string[]>([])
+  const [mcmHashtags, setMcmHashtags] = useState<PostsPage['mcmHashtags']>([])
   const [loadedPage, setLoadedPage] = useState<PageLoadState>({
     page: 0,
     hashtag: null,
@@ -179,7 +179,7 @@ function App() {
               Todos
             </button>
           </li>
-          {mcmHashtags.map((hashtag) => (
+          {mcmHashtags.map(({ hashtag, postCount }) => (
             <li key={hashtag}>
               <button
                 className="hashtag-filter"
@@ -187,7 +187,7 @@ function App() {
                 aria-pressed={selectedHashtag === hashtag}
                 onClick={() => selectHashtag(hashtag)}
               >
-                {hashtag.slice(1, -4).toUpperCase()}
+                {hashtag.slice(1, -4).toUpperCase()} ({postCount})
               </button>
             </li>
           ))}

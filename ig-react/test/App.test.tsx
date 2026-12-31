@@ -96,8 +96,11 @@ it('shows page links and loads the selected page', async () => {
   expect(screen.getByRole('link', { name: '2' })).toHaveAttribute('aria-current', 'page')
 })
 
-it('shows MCM hashtags as clean labels and filters posts when selected', async () => {
-  const mcmHashtags = ['#cultura_mcm', '#museo_mcm']
+it('shows MCM hashtags with post counts and filters posts when selected', async () => {
+  const mcmHashtags = [
+    { hashtag: '#cultura_mcm', postCount: 3 },
+    { hashtag: '#museo_mcm', postCount: 1 },
+  ]
   const scrollTo = vi.fn()
   vi.stubGlobal('scrollTo', scrollTo)
   const fetchMock = vi.fn((input: RequestInfo | URL) => {
@@ -129,8 +132,8 @@ it('shows MCM hashtags as clean labels and filters posts when selected', async (
 
   render(<App />)
 
-  const cultureFilter = await screen.findByRole('button', { name: 'CULTURA' })
-  expect(screen.getByRole('button', { name: 'MUSEO' })).toBeInTheDocument()
+  const cultureFilter = await screen.findByRole('button', { name: 'CULTURA (3)' })
+  expect(screen.getByRole('button', { name: 'MUSEO (1)' })).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: '#cultura_mcm' })).not.toBeInTheDocument()
 
   fireEvent.click(cultureFilter)

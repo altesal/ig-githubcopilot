@@ -75,7 +75,10 @@ it('filters stored posts by hashtag and returns all matching MCM hashtags', asyn
         hashtags: ['#festival_mcm'],
       },
     ],
-    [{ hashtag: '#festival_mcm' }, { hashtag: '#show_mcm' }],
+    [
+      { hashtag: '#festival_mcm', post_count: 4 },
+      { hashtag: '#show_mcm', post_count: 2 },
+    ],
   )
   const { getStoredInstagramPosts } = await import('../server/database')
 
@@ -83,9 +86,13 @@ it('filters stored posts by hashtag and returns all matching MCM hashtags', asyn
 
   expect(result.posts.map(({ id }) => id)).toEqual(['media-1'])
   expect(result.posts[0]?.eventDate).toBe('2024-03-06')
-  expect(result.mcmHashtags).toEqual(['#festival_mcm', '#show_mcm'])
+  expect(result.mcmHashtags).toEqual([
+    { hashtag: '#festival_mcm', postCount: 4 },
+    { hashtag: '#show_mcm', postCount: 2 },
+  ])
   expect(transactions.at(-1)?.[0]?.text).toContain('hashtags @> ?::jsonb')
   expect(transactions.at(-1)?.[0]?.values).toContain(JSON.stringify(['#festival_mcm']))
   expect(transactions.at(-1)?.[1]?.text).toContain('ORDER BY eventdate DESC NULLS LAST')
   expect(transactions.at(-1)?.[2]?.text).toContain("RIGHT(LOWER(tag.value), 4) = '_mcm'")
+  expect(transactions.at(-1)?.[2]?.text).toContain('count(DISTINCT posts.instagram_post_id)')
 })

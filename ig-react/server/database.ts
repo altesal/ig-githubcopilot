@@ -18,6 +18,12 @@ interface CountRow {
 
 interface HashtagRow {
   hashtag: string
+  post_count: number
+}
+
+interface McmHashtag {
+  hashtag: string
+  postCount: number
 }
 
 interface CaptionRow {
@@ -31,7 +37,7 @@ interface StoredPost extends Post {
 
 interface StoredPostsPage extends Omit<PostsPage, 'posts'> {
   posts: StoredPost[]
-  mcmHashtags: string[]
+  mcmHashtags: McmHashtag[]
 }
 
 type NeonSql = ReturnType<typeof neon>
@@ -163,16 +169,22 @@ export async function getStoredInstagramPosts(
       OFFSET ${offset}
     `,
     sql`
-      SELECT DISTINCT tag.value AS hashtag
-      FROM instagram_posts
-      CROSS JOIN LATERAL jsonb_array_elements_text(hashtags) AS tag(value)
+      SELECT
+        tag.value AS hashtag,
+        count(DISTINCT posts.instagram_post_id)::int AS post_count
+      FROM instagram_posts AS posts
+      CROSS JOIN LATERAL jsonb_array_elements_text(posts.hashtags) AS tag(value)
       WHERE RIGHT(LOWER(tag.value), 4) = '_mcm'
+      GROUP BY tag.value
       ORDER BY hashtag
     `,
   ], { isolationLevel: 'RepeatableRead', readOnly: true })
   const totalPosts = (countRows as CountRow[])[0]?.total_count ?? 0
   const posts = (rows as StoredPostRow[]).map(toPost)
-  const mcmHashtags = (hashtagRows as HashtagRow[]).map(({ hashtag }) => hashtag)
+  const mcmHashtags = (hashtagRows as HashtagRow[]).map(({ hashtag, post_count }) => ({
+    hashtag,
+    postCount: post_count,
+  }))
 
   return {
     posts,
